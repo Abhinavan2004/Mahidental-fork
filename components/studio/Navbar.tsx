@@ -63,6 +63,21 @@ export function Navbar({
                 </a>
               );
             }
+            if (name === "3D Explorer") {
+              return (
+                <a
+                  key={href}
+                  className={route === "explorer" ? "selected" : ""}
+                  href={href}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    handleAction("explorer");
+                  }}
+                >
+                  {name}
+                </a>
+              );
+            }
             return (
               <a
                 key={href}
@@ -102,13 +117,13 @@ export function Navbar({
       {menu && (
         <nav className="mobile-menu" aria-label="Mobile navigation">
           {NAV_LINKS.map(([s, href]) =>
-            s === "Contact" ? (
+            s === "Contact" || s === "3D Explorer" ? (
               <a
                 key={href}
-                href="#book"
+                href={s === "Contact" ? "#book" : href}
                 onClick={(e) => {
                   e.preventDefault();
-                  handleAction("book");
+                  handleAction(s === "Contact" ? "book" : "explorer");
                 }}
               >
                 {s}

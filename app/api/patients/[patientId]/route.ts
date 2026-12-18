@@ -9,6 +9,10 @@ import {
   normalizeMobileNumber,
   serializeTimestamp,
 } from "@/lib/patientRecords";
+import {
+  ensureReadableCodesForRecords,
+  ensureReadableRecordIds,
+} from "@/lib/readableRecordIds";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 type RouteContext = { params: Promise<{ patientId: string }> };
@@ -45,6 +49,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const { patientId } = await context.params;
   try {
     const db = getAdminDb();
+    await ensureReadableRecordIds(db, "visits");
     const patientDoc = await db.collection("patients").doc(patientId).get();
     if (!patientDoc.exists) {
       return NextResponse.json(
@@ -57,8 +62,22 @@ export async function GET(req: NextRequest, context: RouteContext) {
       .where("patientId", "==", patientId)
       .limit(200)
       .get();
+    const codes = await ensureReadableCodesForRecords(
+      db,
+      "visits",
+      visitSnapshot.docs,
+    );
     const visits = visitSnapshot.docs
-      .map((doc) => serializeVisit(doc.id, doc.data()))
+      .map((doc) => {
+        const code = codes.get(doc.id);
+        return serializeVisit(doc.id, {
+          ...doc.data(),
+          ...(code?.recordCode ? { visitCode: code.recordCode } : {}),
+          ...(code?.appointmentCode
+            ? { appointmentCode: code.appointmentCode }
+            : {}),
+        });
+      })
       .sort((a, b) => String(b.visitDate).localeCompare(String(a.visitDate)));
     return NextResponse.json(
       { patient: serialize(patientDoc.id, patientDoc.data()!), visits },
@@ -104,8 +123,10 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     !fullName ||
     fullName.length > 100 ||
     !/^\d{10}$/.test(mobileNumber) ||
-    (dateOfBirth && (!isValidIsoDate(dateOfBirth) || dateOfBirth > today)) ||
-    (gender && !GENDERS.includes(gender as (typeof GENDERS)[number])) ||
+    !dateOfBirth ||
+    !isValidIsoDate(dateOfBirth) ||
+    dateOfBirth > today ||
+    !GENDERS.includes(gender as (typeof GENDERS)[number]) ||
     address.length > 500
   ) {
     return NextResponse.json(
@@ -143,8 +164,8 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         fullName,
         searchName: fullName.toLowerCase(),
         mobileNumber,
-        dateOfBirth: dateOfBirth || FieldValue.delete(),
-        gender: gender || FieldValue.delete(),
+        dateOfBirth,
+        gender,
         address: address || FieldValue.delete(),
         updatedBy: auditName(access.user),
         updatedAt: FieldValue.serverTimestamp(),

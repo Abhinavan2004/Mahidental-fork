@@ -3,6 +3,12 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, verifyClinicStaffRequest } from "@/lib/firebase/admin";
 import { isValidAppointmentDateTime } from "@/lib/clinicInfo";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import {
+  ensureReadableCodesForRecords,
+  ensureReadableRecordIds,
+  nextReadableRecordId,
+  readableRecordCounter,
+} from "@/lib/readableRecordIds";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const VALID_STATUSES = ["Pending", "Confirmed", "Completed", "Cancelled"] as const;
@@ -14,12 +20,24 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const snap = await getAdminDb()
+    const db = getAdminDb();
+    await ensureReadableRecordIds(db, "appointments");
+    const snap = await db
       .collection("appointments")
       .orderBy("createdAt", "desc")
       .limit(100)
       .get();
-    const appointments = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const codes = await ensureReadableCodesForRecords(
+      db,
+      "appointments",
+      snap.docs,
+    );
+    const appointments = snap.docs.map((d) => ({
+      ...d.data(),
+      id: d.id,
+      appointmentCode:
+        codes.get(d.id)?.recordCode || String(d.get("appointmentCode") || ""),
+    }));
     return NextResponse.json({ appointments }, { headers: NO_STORE });
   } catch {
     return NextResponse.json(
@@ -78,20 +96,32 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const docRef = await getAdminDb().collection("appointments").add({
-      patientName,
-      whatsappNumber: `+91${whatsappNumber}`,
-      serviceId,
-      serviceName,
-      preferredDate,
-      preferredTime,
-      message,
-      status: "Pending",
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+    const db = getAdminDb();
+    await ensureReadableRecordIds(db, "appointments");
+    const appointmentRef = db.collection("appointments").doc();
+    const counter = readableRecordCounter(db, "appointments");
+    const appointmentCode = await db.runTransaction(async (transaction) => {
+      const state = await transaction.get(counter);
+      const nextNumber = Number(state.get("lastNumber") || 100) + 1;
+      const code = nextReadableRecordId("appointments", nextNumber);
+      transaction.set(counter, { lastNumber: nextNumber }, { merge: true });
+      transaction.create(appointmentRef, {
+        appointmentCode: code,
+        patientName,
+        whatsappNumber: `+91${whatsappNumber}`,
+        serviceId,
+        serviceName,
+        preferredDate,
+        preferredTime,
+        message,
+        status: "Pending",
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return code;
     });
     return NextResponse.json(
-      { id: docRef.id, status: "Pending" },
+      { id: appointmentRef.id, appointmentCode, status: "Pending" },
       { status: 201, headers: NO_STORE },
     );
   } catch {

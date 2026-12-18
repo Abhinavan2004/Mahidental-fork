@@ -9,6 +9,12 @@ import {
   serializeTimestamp,
   VISIT_STATUSES,
 } from "@/lib/patientRecords";
+import {
+  ensureReadableCodesForRecords,
+  ensureReadableRecordIds,
+  nextReadableRecordId,
+  readableRecordCounter,
+} from "@/lib/readableRecordIds";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const VISIT_TYPES = ["Walk-in", "Appointment"] as const;
@@ -47,13 +53,28 @@ export async function GET(req: NextRequest) {
 
   try {
     const db = getAdminDb();
+    await ensureReadableRecordIds(db, "visits");
     const snapshot = await db
       .collection("visits")
       .where("followUpStatus", "in", ["Scheduled", "Missed"])
       .limit(500)
       .get();
+    const codes = await ensureReadableCodesForRecords(
+      db,
+      "visits",
+      snapshot.docs,
+    );
     const visitData = snapshot.docs
-      .map((doc) => serializeVisit(doc.id, doc.data()))
+      .map((doc) => {
+        const code = codes.get(doc.id);
+        return serializeVisit(doc.id, {
+          ...doc.data(),
+          ...(code?.recordCode ? { visitCode: code.recordCode } : {}),
+          ...(code?.appointmentCode
+            ? { appointmentCode: code.appointmentCode }
+            : {}),
+        });
+      })
       .sort((a, b) =>
         String(a.nextVisitDate).localeCompare(String(b.nextVisitDate)),
       );
@@ -143,6 +164,7 @@ export async function POST(req: NextRequest) {
 
   const db = getAdminDb();
   const visitRef = db.collection("visits").doc();
+  const visitCounter = readableRecordCounter(db, "visits");
   const patientRef = db.collection("patients").doc(patientId);
   const appointmentRef = appointmentId
     ? db.collection("appointments").doc(appointmentId)
@@ -152,6 +174,7 @@ export async function POST(req: NextRequest) {
     : null;
   const now = new Date().toISOString();
   try {
+    await ensureReadableRecordIds(db, "visits");
     const result = await db.runTransaction(async (transaction) => {
       const patient = await transaction.get(patientRef);
       if (!patient.exists) return { error: "Patient not found.", status: 404 };
@@ -195,9 +218,16 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const sequence = await transaction.get(visitCounter);
+      const nextNumber = Number(sequence.get("lastNumber") || 100) + 1;
+      const visitCode = nextReadableRecordId("visits", nextNumber);
       const visit = {
+        visitCode,
         patientId,
         ...(appointmentId ? { appointmentId } : {}),
+        ...(appointment?.exists && appointment.get("appointmentCode")
+          ? { appointmentCode: appointment.get("appointmentCode") }
+          : {}),
         visitDate: now,
         visitType,
         treatment: treatment === "Other" ? otherTreatment : treatment,
@@ -214,6 +244,7 @@ export async function POST(req: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
+      transaction.set(visitCounter, { lastNumber: nextNumber }, { merge: true });
       transaction.create(visitRef, visit);
       if (appointmentRef) {
         transaction.update(appointmentRef, {
@@ -234,7 +265,9 @@ export async function POST(req: NextRequest) {
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
-      return { visit: { id: visitRef.id, ...visit, createdAt: now, updatedAt: now } };
+      return {
+        visit: { id: visitRef.id, ...visit, createdAt: now, updatedAt: now },
+      };
     });
 
     if ("error" in result) {

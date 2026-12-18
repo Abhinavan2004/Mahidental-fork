@@ -40,7 +40,7 @@ Multi-Speciality Dental Hospital website and 3D dental studio for **Mahi Dental 
 
 ## Patient and Visit Management
 
-The admin panel's **Patients** section supports patient registration, duplicate-mobile checks, appointment check-in, walk-in visits, visit history, and follow-up tracking. Patient IDs are generated as `MDC-0001`, `MDC-0002`, and so on. Search supports name prefixes, mobile numbers, and Patient IDs; the directory lists 100 records per page.
+The admin panel's **Patients** section supports patient registration, duplicate-mobile checks, appointment check-in, walk-in visits, visit history, and follow-up tracking. Patient IDs are generated as `MDC-0001`, `MDC-0002`, and so on. Visit and appointment records also have readable sequence IDs (`V101`, `A101`, and so on); the original Firebase document IDs remain unchanged. Existing records receive readable IDs in creation order during initial migration, and any unnumbered record encountered later is repaired when displayed. Search supports name prefixes, mobile numbers, and Patient IDs; the directory lists 100 records per page.
 
 Admins can open **Patients → Staff access** to create or disable receptionist accounts. New receptionists receive a Firebase password-setup email and can access appointments and patient records, but not website content or staff management. Access is verified server-side using Firebase ID tokens, custom claims, and the active staff record. Patient, visit, staff, phone-index, and ID-counter collections are not accessible directly from browser clients.
 

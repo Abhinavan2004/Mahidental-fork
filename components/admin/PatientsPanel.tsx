@@ -11,6 +11,7 @@ import {
   Search,
   UserPlus,
   UsersRound,
+  X,
 } from "lucide-react";
 import {
   sendPasswordResetEmail,
@@ -32,8 +33,10 @@ type Patient = {
 
 type Visit = {
   id: string;
+  visitCode?: string;
   patientId: string;
   appointmentId?: string;
+  appointmentCode?: string;
   visitDate: string;
   visitType: "Walk-in" | "Appointment";
   treatment: string;
@@ -57,6 +60,7 @@ type StaffMember = {
 
 type AppointmentCheckIn = {
   id: string;
+  appointmentCode?: string;
   patientName: string;
   whatsappNumber: string;
   serviceName: string;
@@ -209,36 +213,32 @@ function PatientForm({
 
   return (
     <form onSubmit={onSubmit} style={{ ...PANEL, display: "grid", gap: "14px" }}>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "16px",
-          alignItems: "start",
-        }}
-      >
+      <div className="patient-form-grid">
         {field("fullName", "Full name", { required: true, maxLength: 100 })}
         <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
           <span>Mobile number *</span>
-          <input
-            style={INPUT}
-            type="tel"
-            inputMode="numeric"
-            pattern="[0-9]{10}"
-            maxLength={10}
-            required
-            value={values.mobileNumber}
-            onChange={(event) =>
-              onChange({
-                ...values,
-                mobileNumber: mobileDigits(event.target.value).slice(0, 10),
-              })
-            }
-          />
-          <small style={{ color: "#64748b" }}>Enter 10 digits, without +91.</small>
+          <div className="phone-number">
+            <span aria-hidden="true">+91</span>
+            <input
+              style={{ ...INPUT, flex: "1 1 0", width: "auto", minWidth: 0, border: 0, borderRadius: 0 }}
+              type="tel"
+              inputMode="numeric"
+              pattern="[0-9]{10}"
+              maxLength={10}
+              required
+              value={values.mobileNumber}
+              onChange={(event) =>
+                onChange({
+                  ...values,
+                  mobileNumber: mobileDigits(event.target.value).slice(0, 10),
+                })
+              }
+            />
+          </div>
+          <small style={{ color: "#64748b" }}>Enter a maximum of 10 digits after +91.</small>
         </label>
-        {field("age", "Age", { required: true, type: "number", maxLength: 3 })}
-        {field("dateOfBirth", "Date of birth (optional)", {
+        {field("dateOfBirth", "Date of birth", {
+          required: true,
           type: "date",
         })}
         <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
@@ -256,6 +256,7 @@ function PatientForm({
             <option>Prefer not to say</option>
           </select>
         </label>
+        {field("age", "Age", { required: true, type: "number", maxLength: 3 })}
         <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
           <span>Blood group (optional)</span>
           <select
@@ -311,7 +312,9 @@ function VisitCard({
   const [nextVisitDate, setNextVisitDate] = useState(visit.nextVisitDate || "");
   const [instructions, setInstructions] = useState(visit.followUpInstructions || "");
   const [followUpStatus, setFollowUpStatus] = useState(visit.followUpStatus || "Scheduled");
-  const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState<
+    "visitStatus" | "followUp" | "followUpStatus" | null
+  >(null);
 
   useEffect(() => {
     setVisitStatus(visit.visitStatus);
@@ -322,7 +325,7 @@ function VisitCard({
   }, [visit]);
 
   async function saveVisitStatus() {
-    setSaving(true);
+    setSavingAction("visitStatus");
     try {
       await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
         method: "PATCH",
@@ -333,12 +336,20 @@ function VisitCard({
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not update the visit.", false);
     } finally {
-      setSaving(false);
+      setSavingAction(null);
     }
   }
 
   async function saveFollowUp() {
-    setSaving(true);
+    if (!followUpRequired) {
+      notify("No follow-up is required to save.");
+      return;
+    }
+    if (!nextVisitDate) {
+      notify("Choose the next visit date before saving follow-up.", false);
+      return;
+    }
+    setSavingAction("followUp");
     try {
       await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
         method: "PATCH",
@@ -353,12 +364,12 @@ function VisitCard({
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not save follow-up.", false);
     } finally {
-      setSaving(false);
+      setSavingAction(null);
     }
   }
 
   async function updateFollowUpStatus(status: string) {
-    setSaving(true);
+    setSavingAction("followUpStatus");
     try {
       await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
         method: "PATCH",
@@ -370,7 +381,7 @@ function VisitCard({
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not update follow-up.", false);
     } finally {
-      setSaving(false);
+      setSavingAction(null);
     }
   }
 
@@ -379,9 +390,18 @@ function VisitCard({
       <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <div>
           <strong>{new Date(visit.visitDate).toLocaleString()}</strong>
-          <div style={{ marginTop: "3px", color: "#64748b", fontSize: "13px" }}>
-            Visit ID {visit.id} · {visit.visitType} · {visit.treatment}
-            {visit.appointmentId ? ` · Appointment ${visit.appointmentId}` : ""}
+          <div className="visit-identifiers" style={{ marginTop: "5px", color: "#64748b", fontSize: "13px" }}>
+            <span><strong>Visit ID</strong> {visit.visitCode || visit.id}</span>
+            <i aria-hidden="true">|</i>
+            <span><strong>{visit.visitType}</strong></span>
+            <i aria-hidden="true">|</i>
+            <span>{visit.treatment}</span>
+            {visit.appointmentId && (
+              <>
+                <i aria-hidden="true">|</i>
+                <span><strong>Appointment ID</strong> {visit.appointmentCode || visit.appointmentId}</span>
+              </>
+            )}
           </div>
           {visit.visitNotes && (
             <div style={{ marginTop: "5px", color: "#475569", fontSize: "13px" }}>
@@ -440,7 +460,7 @@ function VisitCard({
                   style={INPUT}
                   value={followUpStatus}
                   onChange={(event) => void updateFollowUpStatus(event.target.value)}
-                  disabled={saving || followUpStatus === "Visited"}
+                  disabled={savingAction !== null || followUpStatus === "Visited"}
                 >
                   {["Scheduled", "Missed", "Cancelled", ...(followUpStatus === "Visited" ? ["Visited"] : [])].map((status) => (
                     <option
@@ -462,11 +482,31 @@ function VisitCard({
         )}
       </div>
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-        <button type="button" disabled={saving} style={SECONDARY_BUTTON} onClick={() => void saveVisitStatus()}>
-          {saving ? "Saving…" : "Save visit status"}
+        <button
+          type="button"
+          disabled={savingAction !== null}
+          style={{
+            ...SECONDARY_BUTTON,
+            borderColor: "#c7d2fe",
+            background: "#eef2ff",
+            color: "#3730a3",
+          }}
+          onClick={() => void saveVisitStatus()}
+        >
+          {savingAction === "visitStatus" ? "Saving…" : "Save visit status"}
         </button>
-        <button type="button" disabled={saving} style={SECONDARY_BUTTON} onClick={() => void saveFollowUp()}>
-          {saving ? "Saving…" : "Save follow-up"}
+        <button
+          type="button"
+          disabled={savingAction !== null}
+          style={{
+            ...SECONDARY_BUTTON,
+            borderColor: "#bbf7d0",
+            background: "#f0fdf4",
+            color: "#166534",
+          }}
+          onClick={() => void saveFollowUp()}
+        >
+          {savingAction === "followUp" ? "Saving…" : "Save follow-up"}
         </button>
       </div>
     </article>
@@ -510,6 +550,12 @@ export function PatientsPanel({
   const [staffLoading, setStaffLoading] = useState(false);
 
   const inform = (text: string, success = true) => setMessage({ text, error: !success });
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   async function loadPatients(
     search = query,
@@ -904,14 +950,37 @@ export function PatientsPanel({
       </header>
 
       {message && (
-        <div role={message.error ? "alert" : "status"} style={{
+        <div role={message.error ? "alert" : "status"} aria-live={message.error ? "assertive" : "polite"} style={{
           ...PANEL,
           padding: "12px 16px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "12px",
           color: message.error ? "#b91c1c" : "#166534",
           background: message.error ? "#fef2f2" : "#f0fdf4",
           borderColor: message.error ? "#fecaca" : "#bbf7d0",
         }}>
-          {message.text}
+          <span>{message.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setMessage(null)}
+            style={{
+              display: "inline-grid",
+              placeItems: "center",
+              flexShrink: 0,
+              width: "28px",
+              height: "28px",
+              border: 0,
+              borderRadius: "7px",
+              background: "transparent",
+              color: "inherit",
+              cursor: "pointer",
+            }}
+          >
+            <X size={17} />
+          </button>
         </div>
       )}
 
@@ -1293,8 +1362,10 @@ export function PatientsPanel({
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
                   <div>
                     <strong>{visit.patient?.fullName || "Patient record unavailable"}</strong>
-                    <div style={{ marginTop: "4px", color: "#64748b", fontSize: "13px" }}>
-                      {visit.patient?.patientCode || visit.patientId} · {visit.patient?.mobileNumber ? `+91 ${visit.patient.mobileNumber}` : "No mobile"}
+                    <div className="visit-identifiers" style={{ marginTop: "4px", color: "#64748b", fontSize: "13px" }}>
+                      <span>{visit.patient?.patientCode || visit.patientId}</span>
+                      <i aria-hidden="true">|</i>
+                      <span>{visit.patient?.mobileNumber ? `+91 ${visit.patient.mobileNumber}` : "No mobile"}</span>
                     </div>
                   </div>
                   <strong style={{ color: overdue ? "#b91c1c" : "#4f46e5" }}>
@@ -1302,8 +1373,13 @@ export function PatientsPanel({
                   </strong>
                 </div>
                 <div style={{ color: "#475569", fontSize: "13px" }}>
-                  Follow-up for: {visit.treatment}
-                  {visit.followUpInstructions ? ` · ${visit.followUpInstructions}` : ""}
+                  <strong>Follow-up for:</strong> {visit.treatment}
+                  {visit.followUpInstructions && (
+                    <>
+                      <i className="visit-meta-divider" aria-hidden="true">|</i>
+                      <span>{visit.followUpInstructions}</span>
+                    </>
+                  )}
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   <button type="button" style={SECONDARY_BUTTON} onClick={() => {
@@ -1358,7 +1434,14 @@ export function PatientsPanel({
               <article key={member.id} style={{ ...PANEL, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                 <div>
                   <strong>{member.name}</strong>
-                  <div style={{ marginTop: "3px", color: "#64748b", fontSize: "13px" }}>{member.email} · {member.active ? "Active" : "Access disabled"}</div>
+                  <div style={{ marginTop: "5px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", color: "#64748b", fontSize: "13px" }}>
+                    <span>{member.email}</span>
+                    <span
+                      className={`staff-status-pill ${member.active ? "is-active" : "is-disabled"}`}
+                    >
+                      {member.active ? "Active" : "Access disabled"}
+                    </span>
+                  </div>
                 </div>
                 <div style={{ display: "flex", gap: "7px", flexWrap: "wrap" }}>
                   <button type="button" style={SECONDARY_BUTTON} onClick={() => void sendResetEmail(member.email)}>

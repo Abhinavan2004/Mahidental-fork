@@ -28,6 +28,7 @@ import { PatientsPanel } from "@/components/admin/PatientsPanel";
 
 type Appointment = {
   id: string;
+  appointmentCode?: string;
   patientName: string;
   whatsappNumber: string;
   serviceName: string;
@@ -984,7 +985,7 @@ export default function AdminPage() {
               <div
                 className="admin-requests-list"
                 style={{
-                  maxHeight: "340px",
+                  maxHeight: "min(70vh, 470px)",
                   overflow: "auto",
                   border: "1px solid #cbd5e1",
                   borderRadius: "8px",
@@ -1025,7 +1026,12 @@ export default function AdminPage() {
                           {idx + 1}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600, color: "#0f172a" }}>
-                          {a.patientName}
+                          <div>{a.patientName}</div>
+                          {a.appointmentCode && (
+                            <small style={{ display: "block", marginTop: "3px", color: "#64748b", fontWeight: 500 }}>
+                              Appointment ID {a.appointmentCode}
+                            </small>
+                          )}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#334155" }}>
                           {a.whatsappNumber}
@@ -1074,7 +1080,11 @@ export default function AdminPage() {
                             }
                           >
                             {STATUSES.map((s) => (
-                              <option key={s} value={s}>
+                              <option
+                                key={s}
+                                value={s}
+                                style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
+                              >
                                 {s}
                               </option>
                             ))}
@@ -1144,7 +1154,7 @@ export default function AdminPage() {
             <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>
               Hospital Gallery
             </h2>
-            <form onSubmit={addGalleryImage} className="form-grid" style={{ ...CARD_STYLE, maxWidth: "720px" }}>
+            <form onSubmit={addGalleryImage} className="form-grid" style={{ ...CARD_STYLE, maxWidth: "720px", gap: "14px" }}>
               <label style={{ display: "grid", gap: "6px", fontSize: "13px", color: "#334155" }}>
                 <span>Title</span>
                 <input
@@ -1175,6 +1185,9 @@ export default function AdminPage() {
                   color: "#ffffff",
                   fontWeight: 600,
                   cursor: "pointer",
+                  gridColumn: "1 / -1",
+                  justifySelf: "center",
+                  minWidth: "180px",
                 }}
               >
                 Upload &amp; Save

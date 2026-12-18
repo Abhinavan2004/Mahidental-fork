@@ -41,9 +41,12 @@ export function Footer({ go }: { go: (id: string) => void }) {
             <Logo />
             <p className="footer-intro">
               {CLINIC_INFO.category}.<br />
-              <strong>{CLINIC_INFO.doctor.name}</strong> (
-              {CLINIC_INFO.doctor.qualification}) ·{" "}
-              {CLINIC_INFO.doctor.designation}
+              <strong>{CLINIC_INFO.doctor.name}</strong>
+              <br />
+              <span className="footer-doctor-credentials">
+                ({CLINIC_INFO.doctor.qualification}) ·{" "}
+                {CLINIC_INFO.doctor.designation}
+              </span>
             </p>
             <div className="footer-hours">
               <h2 className="footer-heading">Clinic Hours</h2>

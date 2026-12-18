@@ -43,6 +43,7 @@ const reviewPlaceholders = ["01", "02", "03"];
 export default function About() {
   const [doctorPhotoUrl, setDoctorPhotoUrl] = useState("");
   const [doctorBio, setDoctorBio] = useState("");
+  const [establishedYear, setEstablishedYear] = useState("2010");
   const [galleryImages, setGalleryImages] = useState<ClinicGalleryImage[]>([]);
   const [galleryError, setGalleryError] = useState(false);
   const [failedImageIds, setFailedImageIds] = useState<Set<string>>(
@@ -68,6 +69,13 @@ export default function About() {
           }
           if (typeof data.settings.doctorBio === "string") {
             setDoctorBio(data.settings.doctorBio);
+          }
+          if (
+            (typeof data.settings.establishedYear === "string" ||
+              typeof data.settings.establishedYear === "number") &&
+            String(data.settings.establishedYear).trim()
+          ) {
+            setEstablishedYear(String(data.settings.establishedYear));
           }
         }
         if (!Array.isArray(data.gallery)) {
@@ -116,7 +124,7 @@ export default function About() {
         <div className="about-facts">
           <article>
             <span>Established</span>
-            <strong>2010</strong>
+            <strong>{establishedYear}</strong>
           </article>
           <article>
             <span>Experience</span>

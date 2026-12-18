@@ -148,8 +148,10 @@ export async function POST(req: NextRequest) {
     );
   }
   if (
-    (dateOfBirth && (!isValidIsoDate(dateOfBirth) || dateOfBirth > today)) ||
-    (gender && !GENDERS.includes(gender as (typeof GENDERS)[number])) ||
+    !dateOfBirth ||
+    !isValidIsoDate(dateOfBirth) ||
+    dateOfBirth > today ||
+    !GENDERS.includes(gender as (typeof GENDERS)[number]) ||
     address.length > 500
   ) {
     return NextResponse.json(
@@ -183,8 +185,8 @@ export async function POST(req: NextRequest) {
         fullName,
         mobileNumber,
         searchName: fullName.toLowerCase(),
-        ...(dateOfBirth ? { dateOfBirth } : {}),
-        ...(gender ? { gender } : {}),
+        dateOfBirth,
+        gender,
         ...(address ? { address } : {}),
         createdBy: auditName(access.user),
         createdAt: FieldValue.serverTimestamp(),

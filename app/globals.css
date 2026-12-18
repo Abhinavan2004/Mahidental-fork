@@ -909,6 +909,9 @@ footer {
   color: #f0eff7;
   font-weight: 600;
 }
+.footer-doctor-credentials {
+  white-space: nowrap;
+}
 .footer-heading {
   margin: 2px 0 0;
   color: #6366f1;
@@ -1083,34 +1086,38 @@ footer {
     aspect-ratio: 1.6;
   }
 }
-.ai-launch {
+.assistant-logo-launch {
   position: fixed;
-  z-index: 9;
-  bottom: 76px;
-  right: 24px;
-  padding: 9px 17px 9px 10px;
-  border-radius: 30px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  background: #302944;
-  color: white;
-  border: 1px solid #b3a0d76b;
-  box-shadow: 0 5px 22px #26233836;
-  font-size: 13px;
-  font-weight: 600;
-}
-.ai-launch > span,
-.assistant-orb {
+  z-index: 61;
+  right: 22px;
+  bottom: 16px;
   display: grid;
   place-items: center;
-  width: 29px;
-  height: 29px;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 24% 18%, #d5aff3, transparent 72%),
-    linear-gradient(135deg, #7960af, #5c698e 64%, #86c6c0);
-  color: #fff;
+  background: #fff;
+  box-shadow: 0 6px 22px #10102b38;
+  cursor: pointer;
+}
+.assistant-logo-launch img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: assistant-logo-counter-rotate 16s linear infinite;
+}
+@keyframes assistant-logo-counter-rotate {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-logo-launch img {
+    animation: none;
+  }
 }
 .dialog {
   position: fixed;
@@ -1500,6 +1507,9 @@ footer {
   }
 }
 @media (max-width: 520px) {
+  .patient-form-grid {
+    grid-template-columns: 1fr;
+  }
   .theatre-nav {
     flex-wrap: wrap;
   }
@@ -2211,6 +2221,12 @@ footer {
   grid-template-columns: 1fr 1fr;
   gap: 0 12px;
 }
+.patient-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
 .phone-number {
   display: flex;
   align-items: stretch;
@@ -2227,6 +2243,38 @@ footer {
   background: #f2effa;
   color: #5a536e;
   font-size: 15px;
+}
+.visit-identifiers {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.visit-identifiers i,
+.visit-meta-divider {
+  color: #a1a1b3;
+  font-style: normal;
+  font-weight: 400;
+}
+.staff-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 23px;
+  padding: 2px 9px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.staff-status-pill.is-active {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.staff-status-pill.is-disabled {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
 }
 .modal-body .phone-number input {
   flex: 1;
@@ -2347,6 +2395,9 @@ fieldset {
   }
 }
 @media (max-width: 950px) {
+  .patient-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .nav nav {
     gap: 14px;
   }
@@ -2537,9 +2588,9 @@ fieldset {
   .dialog-head h2 {
     font-size: 20px;
   }
-  .ai-launch {
+  .assistant-logo-launch {
     right: 13px;
-    bottom: 90px;
+    bottom: 14px;
   }
   .library-list {
     grid-template-columns: 1fr;

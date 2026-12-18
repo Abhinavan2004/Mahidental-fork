@@ -6,14 +6,20 @@ import clinical from "@/data/clinical.json";
 import { CORE_TREATMENTS } from "@/lib/coreTreatments";
 import { Navbar } from "@/components/studio/Navbar";
 import { Footer } from "@/components/studio/Footer";
+import { WhatsAppFloat } from "@/components/studio/WhatsAppFloat";
+import { AssistantLauncher } from "@/components/studio/AssistantLauncher";
 import Dialog from "@/components/Dialog";
 import { AppointmentForm } from "@/components/care/AppointmentForm";
 
 const Theatre = dynamic(() => import("@/components/Theatre"), { ssr: false });
+const Atlas = dynamic(() => import("@/components/Atlas"), { ssr: false });
+const Assistant = dynamic(() => import("@/components/Assistant"), { ssr: false });
 
 export default function TreatmentsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [bookOpen, setBookOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const selectedProcedure = selectedId
     ? clinical.procedures.find((p) => p.id === selectedId) || null
@@ -21,19 +27,37 @@ export default function TreatmentsPage() {
 
   function go(id: string) {
     if (id === "book") {
+      setAssistantOpen(false);
       setBookOpen(true);
+      return;
+    }
+    if (id === "explorer") {
+      setAssistantOpen(false);
+      setExplorerOpen(true);
+      return;
+    }
+    if (id === "assistant") {
+      setAssistantOpen(true);
+      return;
+    }
+    if (id.startsWith("procedure/")) {
+      setAssistantOpen(false);
+      setSelectedId(id.slice("procedure/".length));
       return;
     }
     if (id === "admin") {
       window.location.href = "/admin";
       return;
     }
+    setAssistantOpen(false);
     window.location.href = "/#" + id;
   }
 
   return (
     <>
       <Navbar route="treatments" go={go} />
+      <WhatsAppFloat />
+      <AssistantLauncher onClick={() => setAssistantOpen(true)} />
       <main>
         <section
           className="treatment-section treatments-page"
@@ -125,6 +149,20 @@ export default function TreatmentsPage() {
       {bookOpen && (
         <Dialog title="Book an appointment" close={() => setBookOpen(false)}>
           <AppointmentForm />
+        </Dialog>
+      )}
+      {explorerOpen && (
+        <Dialog title="3D Explorer" close={() => setExplorerOpen(false)} wide>
+          <Atlas
+            problem={false}
+            initialSystem="FDI"
+            go={go}
+          />
+        </Dialog>
+      )}
+      {assistantOpen && (
+        <Dialog title="Ask MAHI AI" close={() => setAssistantOpen(false)}>
+          <Assistant go={go} entries={[]} initialTooth={0} />
         </Dialog>
       )}
     </>

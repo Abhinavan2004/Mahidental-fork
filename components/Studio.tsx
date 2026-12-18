@@ -58,12 +58,17 @@ import { WhatsAppFloat } from "./studio/WhatsAppFloat";
 import { CORE_TREATMENTS } from "@/lib/coreTreatments";
 import { Footer } from "./studio/Footer";
 import TreatmentCarousel from "./TreatmentCarousel";
+import { AssistantLauncher } from "./studio/AssistantLauncher";
 export default function Studio() {
   const [route, setRoute] = useState(""),
     [filter, setFilter] = useState(""),
     [category, choose] = useState("All"),
     [entries, load] = useState<Entry[]>([]),
     [doctorPhotoUrl, setDoctorPhotoUrl] = useState(""),
+    [establishedYear, setEstablishedYear] = useState("2010"),
+    [doctorBio, setDoctorBio] = useState(
+      "Every smile deserves gentle, honest care — we take the time to listen, explain, and help you feel at ease.",
+    ),
     [doctorPhotoError, setDoctorPhotoError] = useState(false),
     [clinicTab, tab] = useState("about");
   const go = (id: string) => {
@@ -96,6 +101,10 @@ export default function Studio() {
       .then((data) => {
         const photoUrl = data?.settings?.doctorPhotoUrl;
         if (typeof photoUrl === "string") setDoctorPhotoUrl(photoUrl);
+        const year = data?.settings?.establishedYear;
+        if (typeof year === "string" && year.trim()) setEstablishedYear(year);
+        const bio = data?.settings?.doctorBio;
+        if (typeof bio === "string" && bio.trim()) setDoctorBio(bio);
       })
       .catch((error: unknown) => {
         console.error("Failed to load doctor photo", error);
@@ -277,7 +286,7 @@ export default function Studio() {
               <h2 id="doctor-spotlight-title">{CLINIC_INFO.doctor.name}</h2>
               <p>{CLINIC_INFO.doctor.designation}</p>
               <span className="doctor-spotlight-experience">
-                Years of experience to be added
+                Established {establishedYear}
               </span>
             </div>
           </div>
@@ -285,22 +294,14 @@ export default function Studio() {
             <Quote size={30} aria-hidden="true" />
             <span className="doctor-spotlight-label">A NOTE FROM THE DOCTOR</span>
             <p>
-              “Every smile deserves gentle, honest care — we take the time to listen,
-              explain, and help you feel at ease.”
+              “{doctorBio}”
             </p>
             <cite>{CLINIC_INFO.doctor.name}</cite>
           </blockquote>
         </div>
       </section>
       <Footer go={go} />
-      {!title && (
-        <button className="ai-launch" onClick={() => go("assistant")}>
-          <span>
-            <Sparkles size={18} />
-          </span>
-          Ask MAHI AI
-        </button>
-      )}
+      <AssistantLauncher onClick={() => go("assistant")} />
       {!!route && title && (
         <Dialog
           key={route}
