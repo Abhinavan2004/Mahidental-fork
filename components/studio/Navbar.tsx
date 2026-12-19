@@ -14,11 +14,7 @@ const NAV_LINKS: [string, string][] = [
 export function Logo() {
   return (
     <div className="brand">
-<<<<<<< HEAD
-      <img src="/mahi-logo.png" alt="" />
-=======
       <img src="/mahi-ai-orbit.png" alt="Mahi Dental Care" />
->>>>>>> acfdbfce757d578a63b762ca4135454c7130ea32
       <span>
         MAHIDENTAL <b>CARE</b>
       </span>
