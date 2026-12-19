@@ -141,12 +141,6 @@ a {
   color: #fff;
 }
 .brand img {
-<<<<<<< HEAD
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  object-fit: cover;
-=======
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -155,7 +149,6 @@ a {
   border: 2px solid rgba(167, 139, 250, 0.65);
   box-shadow: 0 0 16px rgba(129, 140, 248, 0.4);
   padding: 2px;
->>>>>>> acfdbfce757d578a63b762ca4135454c7130ea32
 }
 .brand span {
   font-size: 19px;
