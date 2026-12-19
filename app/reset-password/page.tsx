@@ -69,7 +69,7 @@ function ResetPasswordForm() {
       >
         <div style={{ display: "grid", gap: "6px", textAlign: "center" }}>
           <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
-            <img src="/mark.svg" alt="" width={28} height={28} />
+            <img src="/mahi-logo.png" alt="" width={28} height={28} style={{ borderRadius: "50%" }} />
             <span style={{ fontSize: "18px", fontWeight: 700, letterSpacing: "0.02em" }}>
               MAHIDENTAL CARE
             </span>
