@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   Eye,
@@ -103,6 +104,8 @@ type AdminNotice = {
 };
 
 export default function AdminPage() {
+  const pathname = usePathname();
+  const isStaffRoute = pathname?.startsWith("/staff");
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -590,12 +593,14 @@ export default function AdminPage() {
         >
           <div style={{ display: "grid", gap: "6px", textAlign: "center" }}>
             <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
-              <img src="/mark.svg" alt="" width={28} height={28} />
+              <img src="/mahi-logo.png" alt="" width={28} height={28} style={{ borderRadius: "50%" }} />
               <span style={{ fontSize: "18px", fontWeight: 700, letterSpacing: "0.02em" }}>
                 MAHIDENTAL CARE
               </span>
             </div>
-            <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 600 }}>Clinic Staff Sign-In</h1>
+            <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 600 }}>
+              {isStaffRoute ? "Clinic Staff Sign In" : "Admin Sign In"}
+            </h1>
             <p style={{ margin: 0, fontSize: "13px", opacity: 0.7 }}>
               Authorized clinic staff only
             </p>
@@ -739,7 +744,7 @@ export default function AdminPage() {
       >
         <div style={{ display: "grid", gap: "24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "0 8px" }}>
-            <img src="/mark.svg" alt="" width={26} height={26} />
+            <img src="/mahi-logo.png" alt="" width={26} height={26} style={{ borderRadius: "50%" }} />
             <span style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a" }}>
               MAHI DENTAL
             </span>
