@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
+  Activity,
   AudioLines,
   Box,
   Layers3,
-  Move3d,
   RotateCcw,
-  Scan,
   ScanLine,
+  ShieldCheck,
+  Sparkles,
   Play,
   Hand,
   ChevronRight,
@@ -19,7 +20,7 @@ import clinical from "@/data/clinical.json";
 const Scene = dynamic(() => import("./DentalScene"), { ssr: false });
 export default function Hero({ go }: { go: (id: string) => void }) {
   const panel = useRef<HTMLDivElement>(null),
-    tooth = useRef<HTMLImageElement>(null);
+    tooth = useRef<HTMLDivElement>(null);
   const [intro, setIntro] = useState(false),
     [expanded, expand] = useState(false),
     [active, setActive] = useState(false),
@@ -143,26 +144,51 @@ export default function Hero({ go }: { go: (id: string) => void }) {
                 paused={!active}
               />
               {!active && (
-                <img
-                  className="hero-poster"
+                <div
+                  className="hero-poster hero-logo-stage"
                   ref={tooth}
-                  src="/art/hero.webp"
-                  alt="Pearlescent molar with three tapering roots"
-                  fetchPriority="high"
-                />
+                  aria-label="Mahi Dental Care 3D emblem"
+                >
+                  <div className="hero-logo-medallion">
+                    <img
+                      src="/mahi-hero-logo.png"
+                      alt="Mahi Dental Care"
+                      fetchPriority="high"
+                    />
+                  </div>
+                  <span className="hero-orbit-icon hi-1" title="3D Diagnostics">
+                    <ScanLine size={15} />
+                  </span>
+                  <span className="hero-orbit-icon hi-2" title="Aesthetic Care">
+                    <Sparkles size={15} />
+                  </span>
+                  <span className="hero-orbit-icon hi-3" title="Clinical Safety">
+                    <ShieldCheck size={15} />
+                  </span>
+                  <span className="hero-orbit-icon hi-4" title="3D Anatomy">
+                    <Layers3 size={15} />
+                  </span>
+                  <span className="hero-orbit-icon hi-5" title="Precision Care">
+                    <Activity size={15} />
+                  </span>
+                </div>
               )}
             </div>
-            <button className="annotation anno-one" onClick={showLayer}>
-              {section ? "Dentin" : "Enamel"}
-              <i />
-            </button>
-            <button className="annotation anno-two" onClick={showLayer}>
-              <i />
-              {section ? "Pulp & nerves" : "Root"}
-            </button>
+            {active && (
+              <>
+                <button className="annotation anno-one" onClick={showLayer}>
+                  {section ? "Dentin" : "Enamel"}
+                  <i />
+                </button>
+                <button className="annotation anno-two" onClick={showLayer}>
+                  <i />
+                  {section ? "Pulp & nerves" : "Root"}
+                </button>
+              </>
+            )}
             <div className="viewer-bottom">
               <span>
-                <Hand size={13} /> Drag to rotate
+                <Hand size={13} /> {active ? "Drag to rotate" : "Scroll or drag for 3D"}
               </span>
               <div>
                 <button
