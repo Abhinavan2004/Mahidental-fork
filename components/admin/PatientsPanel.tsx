@@ -1339,9 +1339,9 @@ export function PatientsPanel({
                                   </td>
                                   <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
                                     <span style={{ fontWeight: 600 }}>{v.visitType}</span>
-                                    {v.appointmentId && (
+                                    {(v.appointmentCode || v.appointmentId) && (
                                       <div style={{ fontSize: "11px", color: "#5b46d9", marginTop: "2px" }}>
-                                        Appt: {v.appointmentId.slice(0, 8)}
+                                        Appt: {v.appointmentCode || v.appointmentId?.slice(0, 8)}
                                       </div>
                                     )}
                                   </td>
@@ -1424,6 +1424,82 @@ export function PatientsPanel({
                               );
                             })}
                           </tbody>
+                          <tfoot>
+                            {(() => {
+                              const totalBill = visits.reduce(
+                                (sum, v) => sum + (typeof v.billAmount === "number" ? v.billAmount : 0),
+                                0,
+                              );
+                              const totalPaid = visits.reduce(
+                                (sum, v) => sum + (typeof v.paidAmount === "number" ? v.paidAmount : 0),
+                                0,
+                              );
+                              const totalDue = visits.reduce(
+                                (sum, v) =>
+                                  sum +
+                                  (typeof v.billAmount === "number"
+                                    ? Math.max(0, v.billAmount - (v.paidAmount ?? 0))
+                                    : 0),
+                                0,
+                              );
+                              return (
+                                <tr style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#0f172a" }}>
+                                  <td
+                                    colSpan={7}
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "left",
+                                    }}
+                                  >
+                                    Total
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    ₹{totalBill}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    ₹{totalPaid}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "2px 8px",
+                                        borderRadius: "9999px",
+                                        fontSize: "12px",
+                                        fontWeight: 700,
+                                        backgroundColor: totalDue > 0 ? "#fef3c7" : "#dcfce7",
+                                        color: totalDue > 0 ? "#92400e" : "#166534",
+                                      }}
+                                    >
+                                      {totalDue > 0 ? `₹${totalDue}` : "Paid"}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })()}
+                          </tfoot>
                         </table>
                       </div>
                       {showVisitEditors &&
