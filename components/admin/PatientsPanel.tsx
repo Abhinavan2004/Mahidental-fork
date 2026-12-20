@@ -47,6 +47,9 @@ type Visit = {
   nextVisitDate?: string;
   followUpInstructions?: string;
   followUpStatus?: "Scheduled" | "Visited" | "Missed" | "Cancelled" | null;
+  billAmount?: number;
+  paidAmount?: number;
+  balanceAmount?: number;
   patient?: Patient;
 };
 
@@ -312,8 +315,14 @@ function VisitCard({
   const [nextVisitDate, setNextVisitDate] = useState(visit.nextVisitDate || "");
   const [instructions, setInstructions] = useState(visit.followUpInstructions || "");
   const [followUpStatus, setFollowUpStatus] = useState(visit.followUpStatus || "Scheduled");
+  const [billAmount, setBillAmount] = useState(
+    typeof visit.billAmount === "number" ? String(visit.billAmount) : "",
+  );
+  const [paidAmount, setPaidAmount] = useState(
+    typeof visit.paidAmount === "number" ? String(visit.paidAmount) : "",
+  );
   const [savingAction, setSavingAction] = useState<
-    "visitStatus" | "followUp" | "followUpStatus" | null
+    "visitStatus" | "followUp" | "followUpStatus" | "billing" | null
   >(null);
 
   useEffect(() => {
@@ -322,7 +331,32 @@ function VisitCard({
     setNextVisitDate(visit.nextVisitDate || "");
     setInstructions(visit.followUpInstructions || "");
     setFollowUpStatus(visit.followUpStatus || "Scheduled");
+    setBillAmount(typeof visit.billAmount === "number" ? String(visit.billAmount) : "");
+    setPaidAmount(typeof visit.paidAmount === "number" ? String(visit.paidAmount) : "");
   }, [visit]);
+
+  const parsedBill = Math.max(0, Number(billAmount) || 0);
+  const parsedPaid = Math.max(0, Number(paidAmount) || 0);
+  const dueAmount = Math.max(0, parsedBill - parsedPaid);
+
+  async function saveBilling() {
+    setSavingAction("billing");
+    try {
+      await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          billAmount: parsedBill,
+          paidAmount: parsedPaid,
+        }),
+      });
+      notify("Billing updated.");
+      onUpdated();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not update billing.", false);
+    } finally {
+      setSavingAction(null);
+    }
+  }
 
   async function saveVisitStatus() {
     setSavingAction("visitStatus");
@@ -507,6 +541,68 @@ function VisitCard({
           onClick={() => void saveFollowUp()}
         >
           {savingAction === "followUp" ? "Saving…" : "Save follow-up"}
+        </button>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+          gap: "10px",
+          paddingTop: "10px",
+          borderTop: "1px dashed #e2e8f0",
+          alignItems: "end",
+        }}
+      >
+        <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+          <span>Bill (₹)</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            placeholder="0"
+            style={INPUT}
+            value={billAmount}
+            onChange={(e) => setBillAmount(e.target.value)}
+          />
+        </label>
+        <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+          <span>Paid (₹)</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            placeholder="0"
+            style={INPUT}
+            value={paidAmount}
+            onChange={(e) => setPaidAmount(e.target.value)}
+          />
+        </label>
+        <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+          <span style={{ color: "#334155" }}>Due (₹)</span>
+          <div
+            style={{
+              ...INPUT,
+              background: dueAmount > 0 ? "#fef3c7" : "#dcfce7",
+              color: dueAmount > 0 ? "#92400e" : "#166534",
+              fontWeight: 700,
+            }}
+          >
+            ₹{dueAmount}
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={savingAction !== null}
+          style={{
+            ...SECONDARY_BUTTON,
+            borderColor: "#ddd6fe",
+            background: "#f5f3ff",
+            color: "#5b21b6",
+          }}
+          onClick={() => void saveBilling()}
+        >
+          {savingAction === "billing" ? "Saving…" : "Save billing"}
         </button>
       </div>
     </article>
@@ -904,14 +1000,56 @@ export function PatientsPanel({
     if (appointment) setQuery(mobileDigits(appointment.whatsappNumber));
   }
 
+  const patientKpis = useMemo(() => {
+    const today = indiaToday();
+    let todayFollowUps = 0;
+    let upcomingFollowUps = 0;
+    let overdueFollowUps = 0;
+    for (const visit of followUps) {
+      if (visit.followUpStatus === "Missed" || (visit.followUpStatus === "Scheduled" && Boolean(visit.nextVisitDate) && visit.nextVisitDate! < today)) {
+        overdueFollowUps++;
+      } else if (visit.followUpStatus === "Scheduled" && visit.nextVisitDate === today) {
+        todayFollowUps++;
+      } else if (visit.followUpStatus === "Scheduled" && Boolean(visit.nextVisitDate) && visit.nextVisitDate! > today) {
+        upcomingFollowUps++;
+      }
+    }
+    return {
+      totalPatients: patients.length,
+      todayFollowUps,
+      upcomingFollowUps,
+      overdueFollowUps,
+    };
+  }, [patients.length, followUps]);
+
   return (
     <section style={{ display: "grid", gap: "16px", minWidth: 0 }}>
+      {/* Patients & Follow-up KPI Summary Card */}
+      <div
+        style={{
+          ...PANEL,
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+          gap: "12px",
+          padding: "12px 18px",
+        }}
+      >
+        {[
+          { label: "Total Patients", val: patientKpis.totalPatients, color: "#6d28d9" },
+          { label: "Today's Follow-ups", val: patientKpis.todayFollowUps, color: "#2563eb" },
+          { label: "Upcoming Follow-ups", val: patientKpis.upcomingFollowUps, color: "#15803d" },
+          { label: "Overdue / Missed", val: patientKpis.overdueFollowUps, color: "#b45309" },
+        ].map((kpi) => (
+          <div key={kpi.label} style={{ display: "grid", gap: "2px" }}>
+            <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>{kpi.label}</span>
+            <strong style={{ fontSize: "20px", color: kpi.color, lineHeight: 1.2 }}>{kpi.val}</strong>
+          </div>
+        ))}
+      </div>
+
       <header style={{ ...PANEL, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <div>
           <h2 style={{ margin: 0, fontSize: "19px", color: "#0f172a" }}>Patients</h2>
-          <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: "13px" }}>
-            One profile per patient, with a separate record for every visit.
-          </p>
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {([
@@ -1029,36 +1167,60 @@ export function PatientsPanel({
               />
             ) : (
               <>
-                <article style={{ ...PANEL, display: "grid", gap: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-                    <div>
-                      <div style={{ color: "#64748b", fontSize: "12px", fontWeight: 700, letterSpacing: ".06em" }}>
-                        PATIENT ID · {selectedPatient.patientCode}
-                      </div>
-                      <h3 style={{ margin: "7px 0 4px", fontSize: "22px", color: "#0f172a" }}>
-                        {selectedPatient.fullName}
-                      </h3>
-                    </div>
-                    <a href={`tel:+91${selectedPatient.mobileNumber}`} style={{ color: "#4f46e5", fontSize: "14px", alignSelf: "center" }}>
-                      +91 {selectedPatient.mobileNumber}
-                    </a>
+                <article
+                  style={{
+                    background: "#5a42e3",
+                    color: "#ffffff",
+                    borderRadius: "12px",
+                    border: "1px solid #4c38c2",
+                    padding: "10px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                    <span
+                      style={{
+                        background: "rgba(255, 255, 255, 0.18)",
+                        color: "#ffffff",
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        letterSpacing: ".05em",
+                        padding: "3px 8px",
+                        borderRadius: "6px",
+                      }}
+                    >
+                      {selectedPatient.patientCode}
+                    </span>
+                    <strong style={{ fontSize: "16px", color: "#ffffff" }}>
+                      {selectedPatient.fullName}
+                    </strong>
+                    <span style={{ fontSize: "12px", color: "#e0e7ff" }}>
+                      {[
+                        selectedPatient.dateOfBirth
+                          ? `${Math.max(
+                              0,
+                              Math.floor(
+                                (Date.now() - new Date(selectedPatient.dateOfBirth).getTime()) /
+                                  31557600000,
+                              ),
+                            )} yrs`
+                          : null,
+                        selectedPatient.gender || null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "10px", color: "#475569", fontSize: "13px" }}>
-                    <div>
-                      <strong>Date of birth / Age:</strong>{" "}
-                      {selectedPatient.dateOfBirth
-                        ? `${selectedPatient.dateOfBirth} (${Math.max(
-                            0,
-                            Math.floor(
-                              (Date.now() - new Date(selectedPatient.dateOfBirth).getTime()) /
-                                31557600000,
-                            ),
-                          )} yrs)`
-                        : "Not provided"}
-                    </div>
-                    <div><strong>Gender:</strong> {selectedPatient.gender || "Not provided"}</div>
-                    <div><strong>Address:</strong> {selectedPatient.address || "Not provided"}</div>
-                  </div>
+                  <a
+                    href={`tel:+91${selectedPatient.mobileNumber}`}
+                    style={{ color: "#ffffff", fontSize: "13px", fontWeight: 600, textDecoration: "none" }}
+                  >
+                    +91 {selectedPatient.mobileNumber}
+                  </a>
                 </article>
 
                 {visitFormOpen && (
@@ -1143,23 +1305,201 @@ export function PatientsPanel({
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Note</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Visit Status</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Follow-up</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Bill</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Paid</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Due</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {visits.map((v, idx) => (
-                              <tr key={v.id} style={{ backgroundColor: "#ffffff" }}>
-                                <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#64748b", fontWeight: 600 }}>{idx + 1}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>{new Date(v.visitDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>{v.visitType}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600 }}>{v.treatment}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#475569" }}>{v.visitNotes || "—"}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600 }}>{v.visitStatus}</td>
-                                <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
-                                  {v.followUpRequired ? `${v.followUpStatus || "Scheduled"}${v.nextVisitDate ? ` (${v.nextVisitDate})` : ""}` : "Not required"}
-                                </td>
-                              </tr>
-                            ))}
+                            {visits.map((v, idx) => {
+                              const vsColors =
+                                v.visitStatus === "Completed"
+                                  ? { bg: "#dcfce7", fg: "#166534" }
+                                  : v.visitStatus === "In Consultation"
+                                    ? { bg: "#dbeafe", fg: "#1e40af" }
+                                    : v.visitStatus === "Cancelled"
+                                      ? { bg: "#fee2e2", fg: "#991b1b" }
+                                      : { bg: "#eeecfb", fg: "#5b46d9" };
+                              const fuColors = !v.followUpRequired
+                                ? { bg: "#f1f5f9", fg: "#64748b" }
+                                : v.followUpStatus === "Visited"
+                                  ? { bg: "#dcfce7", fg: "#166534" }
+                                  : v.followUpStatus === "Missed"
+                                    ? { bg: "#fee2e2", fg: "#991b1b" }
+                                    : v.followUpStatus === "Cancelled"
+                                      ? { bg: "#f1f5f9", fg: "#64748b" }
+                                      : { bg: "#cffafe", fg: "#0e7490" };
+                              return (
+                                <tr key={v.id} style={{ backgroundColor: "#ffffff" }}>
+                                  <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#64748b", fontWeight: 600 }}>
+                                    {idx + 1}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
+                                    {new Date(v.visitDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
+                                    <span style={{ fontWeight: 600 }}>{v.visitType}</span>
+                                    {(v.appointmentCode || v.appointmentId) && (
+                                      <div style={{ fontSize: "11px", color: "#5b46d9", marginTop: "2px" }}>
+                                        Appt: {v.appointmentCode || v.appointmentId?.slice(0, 8)}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600 }}>
+                                    {v.treatment}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#475569" }}>
+                                    {v.visitNotes || "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "3px 10px",
+                                        borderRadius: "9999px",
+                                        fontSize: "12px",
+                                        fontWeight: 600,
+                                        backgroundColor: vsColors.bg,
+                                        color: vsColors.fg,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {v.visitStatus}
+                                    </span>
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "3px 10px",
+                                        borderRadius: "9999px",
+                                        fontSize: "12px",
+                                        fontWeight: 600,
+                                        backgroundColor: fuColors.bg,
+                                        color: fuColors.fg,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {v.followUpRequired
+                                        ? `${v.followUpStatus || "Scheduled"}${v.nextVisitDate ? ` · ${v.nextVisitDate}` : ""}`
+                                        : "Not required"}
+                                    </span>
+                                    {v.followUpRequired && v.followUpInstructions && (
+                                      <div style={{ fontSize: "12px", color: "#475569", marginTop: "4px" }}>
+                                        {v.followUpInstructions}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
+                                    {typeof v.billAmount === "number" ? `₹${v.billAmount}` : "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
+                                    {typeof v.paidAmount === "number" ? `₹${v.paidAmount}` : "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
+                                    {typeof v.billAmount === "number" ? (
+                                      (() => {
+                                        const due = Math.max(0, v.billAmount - (v.paidAmount ?? 0));
+                                        return (
+                                          <span
+                                            style={{
+                                              display: "inline-block",
+                                              padding: "2px 8px",
+                                              borderRadius: "9999px",
+                                              fontSize: "12px",
+                                              fontWeight: 700,
+                                              backgroundColor: due > 0 ? "#fef3c7" : "#dcfce7",
+                                              color: due > 0 ? "#92400e" : "#166534",
+                                            }}
+                                          >
+                                            {due > 0 ? `₹${due}` : "Paid"}
+                                          </span>
+                                        );
+                                      })()
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
+                          <tfoot>
+                            {(() => {
+                              const totalBill = visits.reduce(
+                                (sum, v) => sum + (typeof v.billAmount === "number" ? v.billAmount : 0),
+                                0,
+                              );
+                              const totalPaid = visits.reduce(
+                                (sum, v) => sum + (typeof v.paidAmount === "number" ? v.paidAmount : 0),
+                                0,
+                              );
+                              const totalDue = visits.reduce(
+                                (sum, v) =>
+                                  sum +
+                                  (typeof v.billAmount === "number"
+                                    ? Math.max(0, v.billAmount - (v.paidAmount ?? 0))
+                                    : 0),
+                                0,
+                              );
+                              return (
+                                <tr style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#0f172a" }}>
+                                  <td
+                                    colSpan={7}
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "left",
+                                    }}
+                                  >
+                                    Total
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    ₹{totalBill}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    ₹{totalPaid}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "2px 8px",
+                                        borderRadius: "9999px",
+                                        fontSize: "12px",
+                                        fontWeight: 700,
+                                        backgroundColor: totalDue > 0 ? "#fef3c7" : "#dcfce7",
+                                        color: totalDue > 0 ? "#92400e" : "#166534",
+                                      }}
+                                    >
+                                      {totalDue > 0 ? `₹${totalDue}` : "Paid"}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })()}
+                          </tfoot>
                         </table>
                       </div>
                       {showVisitEditors &&
@@ -1406,9 +1746,6 @@ export function PatientsPanel({
           <form onSubmit={createStaff} style={{ ...PANEL, display: "grid", gap: "12px", maxWidth: "680px" }}>
             <div>
               <strong>Create receptionist account</strong>
-              <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: "13px" }}>
-                The receptionist receives a secure password setup email and can access appointments and patient records only.
-              </p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "10px" }}>
               <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
