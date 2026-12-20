@@ -52,6 +52,17 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     !followUpStatus ||
     FOLLOW_UP_STATUSES.includes(followUpStatus as (typeof FOLLOW_UP_STATUSES)[number]);
   const updatesFollowUp = typeof followUpRequired === "boolean";
+  const hasBillUpdate =
+    typeof body.billAmount === "number" || typeof body.paidAmount === "number";
+  const billAmount =
+    typeof body.billAmount === "number" && Number.isFinite(body.billAmount)
+      ? Math.max(0, body.billAmount)
+      : undefined;
+  const paidAmount =
+    typeof body.paidAmount === "number" && Number.isFinite(body.paidAmount)
+      ? Math.max(0, body.paidAmount)
+      : undefined;
+
   if (
     !validVisitStatus ||
     !validFollowUpStatus ||
@@ -61,7 +72,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       (!isValidIsoDate(nextVisitDate) ||
         nextVisitDate < clinicTodayIso())) ||
     followUpInstructions.length > 500 ||
-    (!visitStatus && !updatesFollowUp && !followUpStatus)
+    (!visitStatus && !updatesFollowUp && !followUpStatus && !hasBillUpdate)
   ) {
     return NextResponse.json(
       { error: "Check the visit and follow-up details." },
@@ -73,6 +84,13 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     updatedBy: auditName(access.user),
     updatedAt: FieldValue.serverTimestamp(),
   };
+  if (billAmount !== undefined) updates.billAmount = billAmount;
+  if (paidAmount !== undefined) updates.paidAmount = paidAmount;
+  if (billAmount !== undefined || paidAmount !== undefined) {
+    const b = billAmount ?? 0;
+    const p = paidAmount ?? 0;
+    updates.balanceAmount = Math.max(0, b - p);
+  }
   if (visitStatus) updates.visitStatus = visitStatus;
   if (updatesFollowUp) {
     updates.followUpRequired = followUpRequired;

@@ -842,31 +842,33 @@ export default function AdminPage() {
           </button>
         </div>
 
-        {/* KPI Summary Card */}
-        <div
-          style={{
-            ...CARD_STYLE,
-            padding: "12px 18px",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: "12px",
-          }}
-        >
-          {[
-            ["Total Requests", counts.total, "#5b46d9"],
-            ["Pending", counts.pending, "#d97706"],
-            ["Confirmed", counts.confirmed, "#3b82f6"],
-            ["Completed", counts.completed, "#10b981"],
-            ["Cancelled", counts.cancelled, "#64748b"],
-          ].map(([label, val, color]) => (
-            <div key={String(label)}>
-              <div style={{ fontSize: "12px", color: "#64748b" }}>{label}</div>
-              <div style={{ fontSize: "20px", fontWeight: 700, color: String(color), marginTop: "2px" }}>
-                {val}
+        {/* KPI Summary Card (Appointments only) */}
+        {tab === "Appointments" && (
+          <div
+            style={{
+              ...CARD_STYLE,
+              padding: "12px 18px",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+              gap: "12px",
+            }}
+          >
+            {[
+              ["Total Requests", counts.total, "#5b46d9"],
+              ["Pending", counts.pending, "#d97706"],
+              ["Confirmed", counts.confirmed, "#3b82f6"],
+              ["Completed", counts.completed, "#10b981"],
+              ["Cancelled", counts.cancelled, "#64748b"],
+            ].map(([label, val, color]) => (
+              <div key={String(label)}>
+                <div style={{ fontSize: "12px", color: "#64748b" }}>{label}</div>
+                <div style={{ fontSize: "20px", fontWeight: 700, color: String(color), marginTop: "2px" }}>
+                  {val}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {notice && (
           <div
