@@ -62,7 +62,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/mahi-hero-logo.png",
+        url: "/mahi-hero-logo.webp",
         width: 1024,
         height: 1024,
         alt: "Mahi Dental Care — Multi-Speciality Dental Hospital in Pileru",
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     title: "Mahi Dental Care | Best Dental Hospital in Pileru",
     description:
       "Multi-Speciality Dental Hospital in Pileru, Andhra Pradesh. Root canal, implants, braces, whitening & kids care. Open daily 9:00 AM–9:00 PM.",
-    images: ["/mahi-hero-logo.png"],
+    images: ["/mahi-hero-logo.webp"],
   },
 };
 
@@ -91,8 +91,8 @@ const localBusinessSchema = {
   description:
     "Multi-Speciality Dental Hospital in Pileru, Andhra Pradesh offering painless root canal treatment, dental implants, orthodontics, cosmetic dentistry, dentures, and pediatric dental care.",
   url: siteUrl,
-  logo: `${siteUrl}/mahi-hero-logo.png`,
-  image: `${siteUrl}/mahi-hero-logo.png`,
+  logo: `${siteUrl}/mahi-hero-logo.webp`,
+  image: `${siteUrl}/mahi-hero-logo.webp`,
   telephone: "+91-81213-29450",
   priceRange: "₹₹",
   currenciesAccepted: "INR",
