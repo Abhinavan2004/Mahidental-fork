@@ -7,3 +7,5 @@ dist
 .vercel
 *.tsbuildinfo
 .next-dev
+firebase-debug.log
+*.log
