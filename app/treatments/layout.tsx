@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/art/root-canal.jpg",
+        url: "/art/root-canal.webp",
         width: 1024,
         height: 683,
         alt: "Dental Treatments at Mahi Dental Care, Pileru",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     title: "Dental Treatments in Pileru | Mahi Dental Care",
     description:
       "Explore 12 dental treatments with interactive 3D guides at Mahi Dental Care, Pileru.",
-    images: ["/art/root-canal.jpg"],
+    images: ["/art/root-canal.webp"],
   },
 };
 

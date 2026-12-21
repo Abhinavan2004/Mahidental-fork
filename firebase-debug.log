@@ -1,0 +1,106 @@
+[debug] [2026-12-21T08:23:33.876Z] ----------------------------------------------------------------------
+[debug] [2026-12-21T08:23:33.880Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\HP\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js init
+[debug] [2026-12-21T08:23:33.881Z] CLI Version:   16.0.1
+[debug] [2026-12-21T08:23:33.881Z] Platform:      win32
+[debug] [2026-12-21T08:23:33.881Z] Node Version:  v24.19.0
+[debug] [2026-12-21T08:23:33.882Z] Detected Agent: unknown
+[debug] [2026-12-21T08:23:33.882Z] Time:          Mon Dec 21 2026 13:53:33 GMT+0530 (India Standard Time)
+[debug] [2026-12-21T08:23:33.882Z] ----------------------------------------------------------------------
+[debug] 
+[info] 
+     ######## #### ########  ######## ########     ###     ######  ########
+     ##        ##  ##     ## ##       ##     ##  ##   ##  ##       ##
+     ######    ##  ########  ######   ########  #########  ######  ######
+     ##        ##  ##    ##  ##       ##     ## ##     ##       ## ##
+     ##       #### ##     ## ######## ########  ##     ##  ######  ########
+
+You're about to initialize a Firebase project in this directory:
+
+  C:\Users\HP\Desktop\MAHIDENTAL-CARE\MAHIDENTAL-CARE
+
+[info] 
+=== Project Setup
+[info] 
+[info] First, let's associate this project directory with a Firebase project.
+[info] You can create multiple project aliases by running firebase use --add, 
+[info] 
+[debug] [2026-12-21T08:23:57.592Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-21T08:23:57.593Z] > authorizing via signed-in user (mahidentalcare21@gmail.com)
+[debug] [2026-12-21T08:23:57.631Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:23:57.632Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:23:57.635Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 [none]
+[debug] [2026-12-21T08:23:57.635Z] >>> [apiv2][(partial)header] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397  x-goog-user-project=mahi-dental-care-b7397
+[debug] [2026-12-21T08:23:58.829Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 200
+[debug] [2026-12-21T08:23:58.830Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 {"projectId":"mahi-dental-care-b7397","projectNumber":"1087045181320","displayName":"mahidentalcare","name":"projects/mahi-dental-care-b7397","resources":{"hostingSite":"mahi-dental-care-b7397"},"state":"ACTIVE","etag":"1_9c425113-44a2-474a-829b-664b69ec05e1"}
+[info] i  Using project mahi-dental-care-b7397 (mahidentalcare) . 
+[info] 
+=== Hosting Setup
+[info] 
+[debug] [2026-12-21T08:27:33.677Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:27:33.678Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:27:33.678Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/mahi-dental-care-b7397/services/firebasehosting.googleapis.com [none]
+[debug] [2026-12-21T08:27:33.679Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/mahi-dental-care-b7397/services/firebasehosting.googleapis.com  x-goog-user-project=mahi-dental-care-b7397
+[debug] [2026-12-21T08:27:35.546Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/mahi-dental-care-b7397/services/firebasehosting.googleapis.com 200
+[debug] [2026-12-21T08:27:35.546Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/mahi-dental-care-b7397/services/firebasehosting.googleapis.com [omitted]
+[debug] [2026-12-21T08:27:35.618Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:27:35.618Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:27:35.618Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 [none]
+[debug] [2026-12-21T08:27:35.619Z] >>> [apiv2][(partial)header] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397  x-goog-user-project=mahi-dental-care-b7397
+[debug] [2026-12-21T08:27:36.303Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 200
+[debug] [2026-12-21T08:27:36.303Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 {"projectId":"mahi-dental-care-b7397","projectNumber":"1087045181320","displayName":"mahidentalcare","name":"projects/mahi-dental-care-b7397","resources":{"hostingSite":"mahi-dental-care-b7397"},"state":"ACTIVE","etag":"1_9c425113-44a2-474a-829b-664b69ec05e1"}
+[info] 
+[info] Your public directory is the folder (relative to your project directory) that
+[info] will contain Hosting assets to be uploaded with firebase deploy. If you
+[info] have a build process for your assets, use your build's output directory.
+[info] 
+[debug] [2026-12-21T08:29:29.237Z] ExitPromptError: User force closed the prompt with SIGINT
+    at Interface.sigint (C:\Users\HP\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\create-prompt.js:101:37)
+    at Interface.emit (node:events:509:28)
+    at [_ttyWrite] [as _ttyWrite] (node:internal/readline/interface:1327:18)
+    at ReadStream.onkeypress (node:internal/readline/interface:284:20)
+    at ReadStream.emit (node:events:521:24)
+    at emitKeys (node:internal/readline/utils:371:14)
+    at emitKeys.next (<anonymous>)
+    at ReadStream.onData (node:internal/readline/emitKeypressEvents:64:36)
+    at ReadStream.emit (node:events:509:28)
+    at addChunk (node:internal/streams/readable:563:12)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-12-21T08:29:36.223Z] ----------------------------------------------------------------------
+[debug] [2026-12-21T08:29:36.227Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\HP\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js init
+[debug] [2026-12-21T08:29:36.228Z] CLI Version:   16.0.1
+[debug] [2026-12-21T08:29:36.228Z] Platform:      win32
+[debug] [2026-12-21T08:29:36.228Z] Node Version:  v24.19.0
+[debug] [2026-12-21T08:29:36.229Z] Detected Agent: unknown
+[debug] [2026-12-21T08:29:36.229Z] Time:          Mon Dec 21 2026 13:59:36 GMT+0530 (India Standard Time)
+[debug] [2026-12-21T08:29:36.229Z] ----------------------------------------------------------------------
+[debug] 
+[info] 
+     ######## #### ########  ######## ########     ###     ######  ########
+     ##        ##  ##     ## ##       ##     ##  ##   ##  ##       ##
+     ######    ##  ########  ######   ########  #########  ######  ######
+     ##        ##  ##    ##  ##       ##     ## ##     ##       ## ##
+     ##       #### ##     ## ######## ########  ##     ##  ######  ########
+
+You're about to initialize a Firebase project in this directory:
+
+  C:\Users\HP\Desktop\MAHIDENTAL-CARE\MAHIDENTAL-CARE
+
+[info] 
+=== Project Setup
+[info] 
+[info] First, let's associate this project directory with a Firebase project.
+[info] You can create multiple project aliases by running firebase use --add, 
+[info] 
+[debug] [2026-12-21T08:30:01.419Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-21T08:30:01.420Z] > authorizing via signed-in user (mahidentalcare21@gmail.com)
+[debug] [2026-12-21T08:30:01.457Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:30:01.458Z] Checked if tokens are valid: true, expires at: 1797844551963
+[debug] [2026-12-21T08:30:01.461Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 [none]
+[debug] [2026-12-21T08:30:01.462Z] >>> [apiv2][(partial)header] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397  x-goog-user-project=mahi-dental-care-b7397
+[debug] [2026-12-21T08:30:02.453Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 200
+[debug] [2026-12-21T08:30:02.453Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/mahi-dental-care-b7397 {"projectId":"mahi-dental-care-b7397","projectNumber":"1087045181320","displayName":"mahidentalcare","name":"projects/mahi-dental-care-b7397","resources":{"hostingSite":"mahi-dental-care-b7397"},"state":"ACTIVE","etag":"1_9c425113-44a2-474a-829b-664b69ec05e1"}
+[info] i  Using project mahi-dental-care-b7397 (mahidentalcare) . 
+[info] 
+=== Hosting Setup
+[info] 

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/mahi-hero-logo.png",
+        url: "/mahi-hero-logo.webp",
         width: 1024,
         height: 1024,
         alt: "Mahi Dental Care — Dr. Jarugumalli Mahendra",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     title: "About Dr. Jarugumalli Mahendra | Mahi Dental Care",
     description:
       "Multi-Speciality Dental Hospital in Pileru, Andhra Pradesh (est. 2010).",
-    images: ["/mahi-hero-logo.png"],
+    images: ["/mahi-hero-logo.webp"],
   },
 };
 
