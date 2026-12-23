@@ -30,7 +30,30 @@ export function PaymentReceiptModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="receipt-modal receipt-print-area">
+      <div className="receipt-modal receipt-print-area" style={{ position: "relative" }}>
+        <button
+          type="button"
+          className="no-print"
+          aria-label="Close receipt"
+          onClick={onClose}
+          style={{
+            position: "absolute",
+            top: "12px",
+            right: "12px",
+            width: "30px",
+            height: "30px",
+            borderRadius: "8px",
+            border: "1px solid #e2e8f0",
+            background: "#f8fafc",
+            color: "#475569",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <X size={16} />
+        </button>
         {/* Header */}
         <div
           style={{
@@ -40,6 +63,7 @@ export function PaymentReceiptModal({
             gap: "12px",
             borderBottom: "2px solid #5b46d9",
             paddingBottom: "14px",
+            paddingRight: "42px",
             marginBottom: "16px",
           }}
         >
@@ -273,11 +297,11 @@ export function PaymentReceiptModal({
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
-              padding: "9px 14px",
+              padding: "9px 16px",
               borderRadius: "9px",
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              color: "#334155",
+              border: "1px solid #b91c1c",
+              background: "#dc2626",
+              color: "#ffffff",
               fontSize: "13px",
               fontWeight: 600,
               cursor: "pointer",

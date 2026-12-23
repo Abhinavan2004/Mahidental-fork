@@ -732,6 +732,25 @@ function VisitCard({
           flexWrap: "wrap",
         }}
       >
+        {maxAllowedPayment > 0 && (
+          <button
+            type="button"
+            disabled={saving}
+            style={{
+              ...SECONDARY_BUTTON,
+              borderColor: "#86efac",
+              background: "#dcfce7",
+              color: "#166534",
+              fontWeight: 700,
+              padding: "10px 16px",
+            }}
+            onClick={() => setPaymentAmount(String(maxAllowedPayment))}
+          >
+            {previousOutstanding > 0
+              ? `Clear All Bills (${formatInr(maxAllowedPayment)})`
+              : `Clear Bill (${formatInr(maxAllowedPayment)})`}
+          </button>
+        )}
         <button
           type="button"
           disabled={saving || !hasAnyChange}
@@ -1440,9 +1459,16 @@ export function PatientsPanel({
               </button>
               {!editingPatient && (
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button type="button" style={SECONDARY_BUTTON} onClick={() => showPatientDetails(selectedPatient)}>
-                    <Pencil size={15} /> Edit details
-                  </button>
+                  {visits.length > 0 && (
+                    <button
+                      type="button"
+                      style={SECONDARY_BUTTON}
+                      onClick={() => setShowVisitEditors((open) => !open)}
+                    >
+                      <CalendarDays size={15} /> {showVisitEditors ? "Hide Follow-up" : "Update Follow-up"}
+                    </button>
+                  )}
+                  {(visits.length === 0 || visits.length > 1 || visits[0]?.visitStatus === "Completed") && (
                   <button type="button" style={PRIMARY_BUTTON} onClick={() => {
                     setVisitFormOpen((open) => !open);
                     setReturnVisit(null);
@@ -1461,6 +1487,7 @@ export function PatientsPanel({
                   }}>
                     <FilePlus2 size={15} /> Add new visit
                   </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1724,12 +1751,14 @@ export function PatientsPanel({
                               Billing &amp; Payment (optional)
                             </div>
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px", alignItems: "end" }}>
-                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
-                                <span style={{ color: "#64748b" }}>Previous Outstanding</span>
-                                <div style={{ ...INPUT, background: "#f8fafc", color: prevOutstanding > 0 ? "#b45309" : "#334155", fontWeight: 600 }}>
-                                  {formatInr(prevOutstanding)}
+                              {visits.length > 0 && (
+                                <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                  <span style={{ color: "#64748b" }}>Previous Outstanding</span>
+                                  <div style={{ ...INPUT, background: "#f8fafc", color: prevOutstanding > 0 ? "#b45309" : "#334155", fontWeight: 600 }}>
+                                    {formatInr(prevOutstanding)}
+                                  </div>
                                 </div>
-                              </div>
+                              )}
                               <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
                                 <span>Current Visit Bill (₹)</span>
                                 <input
@@ -1742,25 +1771,14 @@ export function PatientsPanel({
                                   onChange={(e) => setNewVisitBillAmount(e.target.value)}
                                 />
                               </label>
-                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
-                                <span style={{ color: "#64748b" }}>Total Payable</span>
-                                <div style={{ ...INPUT, background: "#eef2ff", color: "#3730a3", fontWeight: 700 }}>
-                                  {formatInr(newBilling.totalPayable)}
+                              {visits.length > 0 && (
+                                <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                  <span style={{ color: "#64748b" }}>Total Payable</span>
+                                  <div style={{ ...INPUT, background: "#eef2ff", color: "#3730a3", fontWeight: 700 }}>
+                                    {formatInr(newBilling.totalPayable)}
+                                  </div>
                                 </div>
-                              </div>
-                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
-                                <span style={{ color: "#64748b" }}>Remaining Unpaid</span>
-                                <div
-                                  style={{
-                                    ...INPUT,
-                                    background: newIsOverpaid ? "#fee2e2" : newBilling.balanceAmount > 0 ? "#fef3c7" : "#dcfce7",
-                                    color: newIsOverpaid ? "#991b1b" : newBilling.balanceAmount > 0 ? "#92400e" : "#166534",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  {formatInr(newBilling.balanceAmount)}
-                                </div>
-                              </div>
+                              )}
                             </div>
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", alignItems: "end" }}>
                               <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
@@ -1785,6 +1803,19 @@ export function PatientsPanel({
                                   </small>
                                 )}
                               </label>
+                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                <span style={{ color: "#64748b" }}>Remaining Unpaid</span>
+                                <div
+                                  style={{
+                                    ...INPUT,
+                                    background: newIsOverpaid ? "#fee2e2" : newBilling.balanceAmount > 0 ? "#fef3c7" : "#dcfce7",
+                                    color: newIsOverpaid ? "#991b1b" : newBilling.balanceAmount > 0 ? "#92400e" : "#166534",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {formatInr(newBilling.balanceAmount)}
+                                </div>
+                              </div>
                               <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
                                 <span>Payment Method</span>
                                 <select
@@ -1836,15 +1867,6 @@ export function PatientsPanel({
                 <div style={{ display: "grid", gap: "10px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
                     <h3 style={{ margin: "4px 0 0", color: "#0f172a" }}>Visit history ({visits.length})</h3>
-                    {visits.length > 0 && (
-                      <button
-                        type="button"
-                        style={SECONDARY_BUTTON}
-                        onClick={() => setShowVisitEditors((v) => !v)}
-                      >
-                        {showVisitEditors ? "Hide editors" : "Update status / follow-up"}
-                      </button>
-                    )}
                   </div>
                   {visits.length === 0 ? (
                     <div style={{ ...PANEL, color: "#64748b" }}>No visits recorded for this patient yet.</div>

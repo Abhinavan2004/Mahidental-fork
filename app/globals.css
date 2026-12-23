@@ -3577,3 +3577,19 @@ fieldset {
     display: none !important;
   }
 }
+
+/* Hide browser built-in password reveal icon so only custom toggle is shown */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+/* Hide number input increment/decrement spinners */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
