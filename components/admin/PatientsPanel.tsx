@@ -8,6 +8,7 @@ import {
   FilePlus2,
   Pencil,
   Plus,
+  Receipt,
   Search,
   UserPlus,
   UsersRound,
@@ -17,6 +18,16 @@ import {
   sendPasswordResetEmail,
   type User,
 } from "firebase/auth";
+import {
+  computeBillingTotals,
+  formatInr,
+  PAYMENT_METHODS,
+  roundMoney,
+  type PaymentMethod,
+  type PaymentRecord,
+  type PaymentStatus,
+} from "@/lib/billing";
+import { PaymentReceiptModal } from "@/components/admin/PaymentReceiptModal";
 import { CORE_TREATMENTS } from "@/lib/coreTreatments";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 
@@ -28,6 +39,7 @@ type Patient = {
   dateOfBirth?: string;
   gender?: string;
   address?: string;
+  outstandingBalance?: number;
   createdAt?: string | null;
 };
 
@@ -47,9 +59,14 @@ type Visit = {
   nextVisitDate?: string;
   followUpInstructions?: string;
   followUpStatus?: "Scheduled" | "Visited" | "Missed" | "Cancelled" | null;
+  previousOutstanding?: number;
   billAmount?: number;
+  totalPayable?: number;
   paidAmount?: number;
   balanceAmount?: number;
+  paymentStatus?: PaymentStatus;
+  lastPaymentMethod?: PaymentMethod;
+  lastPaymentAt?: string;
   patient?: Patient;
 };
 
@@ -240,8 +257,8 @@ function PatientForm({
           </div>
           <small style={{ color: "#64748b" }}>Enter a maximum of 10 digits after +91.</small>
         </label>
-        {field("dateOfBirth", "Date of birth", {
-          required: true,
+        {field("dateOfBirth", "Date of birth (optional)", {
+          required: false,
           type: "date",
         })}
         <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
@@ -303,11 +320,13 @@ function VisitCard({
   visit,
   user,
   onUpdated,
+  onPaymentRecorded,
   notify,
 }: {
   visit: Visit;
   user: User;
   onUpdated: () => void;
+  onPaymentRecorded: (payment: PaymentRecord) => void;
   notify: (message: string, success?: boolean) => void;
 }) {
   const [visitStatus, setVisitStatus] = useState(visit.visitStatus);
@@ -318,12 +337,10 @@ function VisitCard({
   const [billAmount, setBillAmount] = useState(
     typeof visit.billAmount === "number" ? String(visit.billAmount) : "",
   );
-  const [paidAmount, setPaidAmount] = useState(
-    typeof visit.paidAmount === "number" ? String(visit.paidAmount) : "",
-  );
-  const [savingAction, setSavingAction] = useState<
-    "visitStatus" | "followUp" | "followUpStatus" | "billing" | null
-  >(null);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
+  const [paymentNote, setPaymentNote] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setVisitStatus(visit.visitStatus);
@@ -332,95 +349,127 @@ function VisitCard({
     setInstructions(visit.followUpInstructions || "");
     setFollowUpStatus(visit.followUpStatus || "Scheduled");
     setBillAmount(typeof visit.billAmount === "number" ? String(visit.billAmount) : "");
-    setPaidAmount(typeof visit.paidAmount === "number" ? String(visit.paidAmount) : "");
+    setPaymentAmount("");
+    setPaymentNote("");
   }, [visit]);
 
-  const parsedBill = Math.max(0, Number(billAmount) || 0);
-  const parsedPaid = Math.max(0, Number(paidAmount) || 0);
-  const dueAmount = Math.max(0, parsedBill - parsedPaid);
+  const previousOutstanding = roundMoney(Number(visit.previousOutstanding) || 0);
+  const existingBill = roundMoney(Number(visit.billAmount) || 0);
+  const alreadyPaid = roundMoney(Number(visit.paidAmount) || 0);
 
-  async function saveBilling() {
-    setSavingAction("billing");
-    try {
-      await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          billAmount: parsedBill,
-          paidAmount: parsedPaid,
-        }),
-      });
-      notify("Billing updated.");
-      onUpdated();
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not update billing.", false);
-    } finally {
-      setSavingAction(null);
-    }
-  }
+  const parsedBill = roundMoney(Number(billAmount) || 0);
+  const parsedNewPayment = roundMoney(Number(paymentAmount) || 0);
+  const previewBilling = computeBillingTotals({
+    previousOutstanding,
+    billAmount: parsedBill,
+    paidAmount: alreadyPaid + parsedNewPayment,
+  });
+  const maxAllowedPayment = roundMoney(
+    Math.max(0, previewBilling.totalPayable - alreadyPaid),
+  );
+  const isOverpaid = parsedNewPayment > 0 && parsedNewPayment > maxAllowedPayment;
+  const overpaidBy = isOverpaid
+    ? roundMoney(parsedNewPayment - maxAllowedPayment)
+    : 0;
 
-  async function saveVisitStatus() {
-    setSavingAction("visitStatus");
-    try {
-      await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ visitStatus }),
-      });
-      notify("Visit updated.");
-      onUpdated();
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not update the visit.", false);
-    } finally {
-      setSavingAction(null);
-    }
-  }
+  const statusChanged = visitStatus !== visit.visitStatus;
+  const followUpChanged =
+    followUpRequired !== visit.followUpRequired ||
+    (followUpRequired &&
+      (nextVisitDate !== (visit.nextVisitDate || "") ||
+        instructions !== (visit.followUpInstructions || "")));
+  const followUpStatusChanged =
+    !followUpChanged &&
+    followUpRequired &&
+    Boolean(visit.followUpStatus) &&
+    followUpStatus !== visit.followUpStatus;
+  const billChanged =
+    (billAmount.trim() !== "" && parsedBill !== existingBill) ||
+    (billAmount.trim() === "" && existingBill > 0);
+  const paymentEntered = parsedNewPayment > 0;
+  const hasAnyChange =
+    statusChanged || followUpChanged || followUpStatusChanged || billChanged || paymentEntered;
 
-  async function saveFollowUp() {
-    if (!followUpRequired) {
-      notify("No follow-up is required to save.");
+  async function saveChanges() {
+    if (!hasAnyChange) {
+      notify("No changes to save.");
       return;
     }
-    if (!nextVisitDate) {
+    if (followUpRequired && !nextVisitDate) {
       notify("Choose the next visit date before saving follow-up.", false);
       return;
     }
-    setSavingAction("followUp");
+    if (Number(paymentAmount) < 0) {
+      notify("Payment amount cannot be negative.", false);
+      return;
+    }
+    if (Number(billAmount) < 0) {
+      notify("Bill amount cannot be negative.", false);
+      return;
+    }
+    const maxAllowedPayment = roundMoney(Math.max(0, previewBilling.totalPayable - alreadyPaid));
+    if (paymentEntered && parsedNewPayment > maxAllowedPayment) {
+      notify(
+        `Payment exceeds the remaining unpaid balance of ${formatInr(maxAllowedPayment)}.`,
+        false,
+      );
+      return;
+    }
+
+    const payload: Record<string, unknown> = {};
+    if (statusChanged) payload.visitStatus = visitStatus;
+    if (followUpChanged) {
+      payload.followUpRequired = followUpRequired;
+      payload.nextVisitDate = followUpRequired ? nextVisitDate : "";
+      payload.followUpInstructions = followUpRequired ? instructions : "";
+    } else if (followUpStatusChanged) {
+      payload.followUpStatus = followUpStatus;
+    }
+    if (billChanged) {
+      payload.billAmount = parsedBill;
+    }
+    if (paymentEntered) {
+      payload.paymentAmount = parsedNewPayment;
+      payload.paymentMethod = paymentMethod;
+      if (paymentNote.trim()) payload.paymentNote = paymentNote.trim();
+    }
+
+    setSaving(true);
     try {
-      await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          followUpRequired,
-          nextVisitDate: followUpRequired ? nextVisitDate : "",
-          followUpInstructions: followUpRequired ? instructions : "",
-        }),
-      });
-      notify("Follow-up instructions saved.");
+      const response = await requestJson<{ payment?: PaymentRecord }>(
+        user,
+        `/api/visits/${encodeURIComponent(visit.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
+      );
+      if (response.payment) {
+        notify(`Changes saved. Receipt ${response.payment.receiptNumber} generated.`);
+        onPaymentRecorded(response.payment);
+      } else {
+        notify("Visit changes saved.");
+      }
+      setPaymentAmount("");
+      setPaymentNote("");
       onUpdated();
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not save follow-up.", false);
+      notify(error instanceof Error ? error.message : "Could not save changes.", false);
     } finally {
-      setSavingAction(null);
+      setSaving(false);
     }
   }
 
-  async function updateFollowUpStatus(status: string) {
-    setSavingAction("followUpStatus");
-    try {
-      await requestJson(user, `/api/visits/${encodeURIComponent(visit.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ followUpStatus: status }),
-      });
-      setFollowUpStatus(status as typeof followUpStatus);
-      notify("Follow-up status updated.");
-      onUpdated();
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not update follow-up.", false);
-    } finally {
-      setSavingAction(null);
-    }
-  }
+  const previewBadgeColors = isOverpaid
+    ? { bg: "#fee2e2", fg: "#991b1b" }
+    : previewBilling.paymentStatus === "Paid"
+      ? { bg: "#dcfce7", fg: "#166534" }
+      : previewBilling.paymentStatus === "Partially Paid"
+        ? { bg: "#fef3c7", fg: "#92400e" }
+        : { bg: "#fee2e2", fg: "#991b1b" };
 
   return (
-    <article style={{ ...PANEL, display: "grid", gap: "12px" }}>
+    <article style={{ ...PANEL, display: "grid", gap: "14px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <div>
           <strong>{new Date(visit.visitDate).toLocaleString()}</strong>
@@ -443,15 +492,42 @@ function VisitCard({
             </div>
           )}
         </div>
-        <span style={{ color: "#64748b", fontSize: "12px" }}>
-          Follow-up: {visit.followUpStatus || "Not required"}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span
+            style={{
+              padding: "3px 10px",
+              borderRadius: "9999px",
+              fontSize: "12px",
+              fontWeight: 600,
+              backgroundColor: previewBadgeColors.bg,
+              color: previewBadgeColors.fg,
+            }}
+          >
+            {isOverpaid ? "Overpaid" : previewBilling.paymentStatus}
+          </span>
+          <span style={{ color: "#64748b", fontSize: "12px" }}>
+            Follow-up: {visit.followUpStatus || "Not required"}
+          </span>
+        </div>
       </div>
+
+      {/* Visit Status & Follow-up */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
         <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
           <span>Visit status</span>
-          <select style={INPUT} value={visitStatus} onChange={(event) => setVisitStatus(event.target.value as typeof visitStatus)}>
-            {["Waiting", "In Consultation", "Completed", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
+          <select
+            style={INPUT}
+            value={visitStatus}
+            onChange={(event) => setVisitStatus(event.target.value as typeof visitStatus)}
+          >
+            {visit.visitStatus === "In Consultation" && (
+              <option value="In Consultation" disabled>
+                In Consultation (legacy)
+              </option>
+            )}
+            {["Waiting", "Completed", "Cancelled"].map((status) => (
+              <option key={status} value={status}>{status}</option>
+            ))}
           </select>
         </label>
         <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
@@ -493,15 +569,15 @@ function VisitCard({
                 <select
                   style={INPUT}
                   value={followUpStatus}
-                  onChange={(event) => void updateFollowUpStatus(event.target.value)}
-                  disabled={savingAction !== null || followUpStatus === "Visited"}
+                  onChange={(event) => setFollowUpStatus(event.target.value as typeof followUpStatus)}
+                  disabled={saving || followUpStatus === "Visited"}
                 >
                   {["Scheduled", "Missed", "Cancelled", ...(followUpStatus === "Visited" ? ["Visited"] : [])].map((status) => (
                     <option
                       key={status}
                       disabled={
                         status === "Missed" &&
-                        followUpStatus !== "Missed" &&
+                        visit.followUpStatus !== "Missed" &&
                         Boolean(visit.nextVisitDate) &&
                         visit.nextVisitDate! >= indiaToday()
                       }
@@ -515,94 +591,161 @@ function VisitCard({
           </>
         )}
       </div>
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-        <button
-          type="button"
-          disabled={savingAction !== null}
-          style={{
-            ...SECONDARY_BUTTON,
-            borderColor: "#c7d2fe",
-            background: "#eef2ff",
-            color: "#3730a3",
-          }}
-          onClick={() => void saveVisitStatus()}
-        >
-          {savingAction === "visitStatus" ? "Saving…" : "Save visit status"}
-        </button>
-        <button
-          type="button"
-          disabled={savingAction !== null}
-          style={{
-            ...SECONDARY_BUTTON,
-            borderColor: "#bbf7d0",
-            background: "#f0fdf4",
-            color: "#166534",
-          }}
-          onClick={() => void saveFollowUp()}
-        >
-          {savingAction === "followUp" ? "Saving…" : "Save follow-up"}
-        </button>
-      </div>
 
+      {/* Billing & Payment Section */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
           gap: "10px",
-          paddingTop: "10px",
-          borderTop: "1px dashed #e2e8f0",
-          alignItems: "end",
+          paddingTop: "12px",
+          borderTop: "1px dashed #cbd5e1",
         }}
       >
-        <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
-          <span>Bill (₹)</span>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            placeholder="0"
-            style={INPUT}
-            value={billAmount}
-            onChange={(e) => setBillAmount(e.target.value)}
-          />
-        </label>
-        <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
-          <span>Paid (₹)</span>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            placeholder="0"
-            style={INPUT}
-            value={paidAmount}
-            onChange={(e) => setPaidAmount(e.target.value)}
-          />
-        </label>
-        <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
-          <span style={{ color: "#334155" }}>Due (₹)</span>
-          <div
-            style={{
-              ...INPUT,
-              background: dueAmount > 0 ? "#fef3c7" : "#dcfce7",
-              color: dueAmount > 0 ? "#92400e" : "#166534",
-              fontWeight: 700,
-            }}
-          >
-            ₹{dueAmount}
+        <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+          Billing &amp; Payment
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+            gap: "10px",
+            alignItems: "end",
+          }}
+        >
+          <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+            <span style={{ color: "#64748b" }}>Previous Outstanding</span>
+            <div style={{ ...INPUT, background: "#f8fafc", color: previousOutstanding > 0 ? "#b45309" : "#334155", fontWeight: 600 }}>
+              {formatInr(previousOutstanding)}
+            </div>
+          </div>
+
+          <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+            <span>Current Visit Bill (₹)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              style={INPUT}
+              value={billAmount}
+              onChange={(e) => setBillAmount(e.target.value)}
+            />
+          </label>
+
+          <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+            <span style={{ color: "#64748b" }}>Total Payable</span>
+            <div style={{ ...INPUT, background: "#eef2ff", color: "#3730a3", fontWeight: 700 }}>
+              {formatInr(previewBilling.totalPayable)}
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+            <span style={{ color: "#64748b" }}>Already Paid</span>
+            <div style={{ ...INPUT, background: "#f8fafc", color: "#166534", fontWeight: 600 }}>
+              {formatInr(alreadyPaid)}
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+            <span style={{ color: "#64748b" }}>Remaining Unpaid</span>
+            <div
+              style={{
+                ...INPUT,
+                background: previewBilling.balanceAmount > 0 ? "#fef3c7" : "#dcfce7",
+                color: previewBilling.balanceAmount > 0 ? "#92400e" : "#166534",
+                fontWeight: 700,
+              }}
+            >
+              {formatInr(previewBilling.balanceAmount)}
+            </div>
           </div>
         </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+            gap: "10px",
+            alignItems: "end",
+          }}
+        >
+          <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+            <span>Paid Amount Received Now (₹)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Enter amount paid"
+              style={{
+                ...INPUT,
+                ...(isOverpaid
+                  ? { borderColor: "#dc2626", backgroundColor: "#fef2f2", color: "#991b1b" }
+                  : {}),
+              }}
+              value={paymentAmount}
+              onChange={(e) => setPaymentAmount(e.target.value)}
+            />
+            {isOverpaid && (
+              <small style={{ color: "#dc2626", fontWeight: 600, fontSize: "11px" }}>
+                Exceeds remaining unpaid balance of {formatInr(maxAllowedPayment)} by {formatInr(overpaidBy)}.
+              </small>
+            )}
+          </label>
+
+          <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+            <span>Payment Method</span>
+            <select
+              style={INPUT}
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+            >
+              {PAYMENT_METHODS.map((method) => (
+                <option key={method} value={method}>{method}</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+            <span>Payment Note (optional)</span>
+            <input
+              type="text"
+              maxLength={200}
+              placeholder="UPI ref / remark"
+              style={INPUT}
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Single Unified Save Button */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: "10px",
+          paddingTop: "10px",
+          borderTop: "1px solid #f1f5f9",
+          flexWrap: "wrap",
+        }}
+      >
         <button
           type="button"
-          disabled={savingAction !== null}
+          disabled={saving || !hasAnyChange}
           style={{
-            ...SECONDARY_BUTTON,
-            borderColor: "#ddd6fe",
-            background: "#f5f3ff",
-            color: "#5b21b6",
+            ...PRIMARY_BUTTON,
+            minWidth: "160px",
+            padding: "10px 20px",
+            opacity: saving || !hasAnyChange ? 0.6 : 1,
+            cursor: saving || !hasAnyChange ? "not-allowed" : "pointer",
           }}
-          onClick={() => void saveBilling()}
+          onClick={() => void saveChanges()}
         >
-          {savingAction === "billing" ? "Saving…" : "Save billing"}
+          <Check size={15} />
+          {saving ? "Saving…" : "Save Changes"}
         </button>
       </div>
     </article>
@@ -613,11 +756,13 @@ export function PatientsPanel({
   user,
   canManageStaff,
   appointment,
+  refreshKey = 0,
   onAppointmentHandled,
 }: {
   user: User;
   canManageStaff: boolean;
   appointment: AppointmentCheckIn | null;
+  refreshKey?: number;
   onAppointmentHandled: () => void;
 }) {
   const [section, setSection] = useState<"directory" | "followups" | "staff">("directory");
@@ -626,6 +771,8 @@ export function PatientsPanel({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentRecord | null>(null);
   const [followUps, setFollowUps] = useState<Visit[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [followUpFilter, setFollowUpFilter] = useState<"Today" | "Upcoming" | "Overdue / Missed" | "All">("Today");
@@ -640,6 +787,14 @@ export function PatientsPanel({
   const [visitTreatment, setVisitTreatment] = useState(CORE_TREATMENTS[0].title);
   const [visitOtherTreatment, setVisitOtherTreatment] = useState("");
   const [visitNotes, setVisitNotes] = useState("");
+  const [newVisitStatus, setNewVisitStatus] = useState<"Waiting" | "Completed" | "Cancelled">("Waiting");
+  const [newVisitFollowUpRequired, setNewVisitFollowUpRequired] = useState(false);
+  const [newVisitNextDate, setNewVisitNextDate] = useState("");
+  const [newVisitFollowUpInstructions, setNewVisitFollowUpInstructions] = useState("");
+  const [newVisitBillAmount, setNewVisitBillAmount] = useState("");
+  const [newVisitPaymentAmount, setNewVisitPaymentAmount] = useState("");
+  const [newVisitPaymentMethod, setNewVisitPaymentMethod] = useState<PaymentMethod>("Cash");
+  const [newVisitPaymentNote, setNewVisitPaymentNote] = useState("");
   const [visiting, setVisiting] = useState(false);
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
@@ -685,12 +840,13 @@ export function PatientsPanel({
     setLoading(true);
     setMessage(null);
     try {
-      const data = await requestJson<{ patient: Patient; visits: Visit[] }>(
+      const data = await requestJson<{ patient: Patient; visits: Visit[]; payments?: PaymentRecord[] }>(
         user,
         `/api/patients/${encodeURIComponent(id)}`,
       );
       setSelectedPatient(data.patient);
       setVisits(data.visits);
+      setPayments(data.payments || []);
       setEditingPatient(false);
       setShowRegistration(false);
       setVisitFormOpen(false);
@@ -741,11 +897,24 @@ export function PatientsPanel({
   }, [section, canManageStaff, user]);
 
   useEffect(() => {
+    if (!refreshKey) return;
+    if (selectedPatient) {
+      void openPatient(selectedPatient.id);
+    } else if (section === "followups") {
+      void loadFollowUps();
+    } else if (section === "staff" && canManageStaff) {
+      void loadStaff();
+    } else if (section === "directory" && !showRegistration) {
+      void loadPatients(query);
+    }
+  }, [refreshKey]);
+
+  useEffect(() => {
     if (!appointment) return;
     setSection("directory");
     setSelectedPatient(null);
     setShowRegistration(false);
-    setQuery(mobileDigits(appointment.whatsappNumber));
+    setQuery(appointment.patientName.trim());
     setNextCursor(null);
     const appointmentTreatment = CORE_TREATMENTS.find(
       (treatment) => treatment.title === appointment.serviceName,
@@ -818,31 +987,101 @@ export function PatientsPanel({
     });
   }
 
+  function resetNewVisitForm() {
+    setVisitNotes("");
+    setVisitOtherTreatment("");
+    setNewVisitStatus("Waiting");
+    setNewVisitFollowUpRequired(false);
+    setNewVisitNextDate("");
+    setNewVisitFollowUpInstructions("");
+    setNewVisitBillAmount("");
+    setNewVisitPaymentAmount("");
+    setNewVisitPaymentMethod("Cash");
+    setNewVisitPaymentNote("");
+  }
+
   async function addVisit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedPatient) return;
+
+    const prevOutstanding = roundMoney(
+      Math.max(
+        0,
+        visits.reduce((sum, v) => sum + (Number(v.billAmount) || 0), 0) -
+          visits.reduce((sum, v) => sum + (Number(v.paidAmount) || 0), 0),
+      ),
+    );
+    const billVal = roundMoney(Number(newVisitBillAmount) || 0);
+    const payVal = roundMoney(Number(newVisitPaymentAmount) || 0);
+    const maxPayable = roundMoney(prevOutstanding + billVal);
+
+    if (newVisitFollowUpRequired && !newVisitNextDate) {
+      inform("Choose the next visit date before saving follow-up.", false);
+      return;
+    }
+    if (Number(newVisitBillAmount) < 0 || Number(newVisitPaymentAmount) < 0) {
+      inform("Bill and payment amounts cannot be negative.", false);
+      return;
+    }
+    if (payVal > maxPayable) {
+      inform(
+        `Payment exceeds the remaining unpaid balance of ${formatInr(maxPayable)}.`,
+        false,
+      );
+      return;
+    }
+
     setVisiting(true);
     try {
+      let recordedPayment: PaymentRecord | undefined;
       if (appointment) {
         await createAppointmentVisit(selectedPatient.id);
         onAppointmentHandled();
       } else {
-        await requestJson(user, "/api/visits", {
-          method: "POST",
-          body: JSON.stringify({
-            patientId: selectedPatient.id,
-            visitType: "Walk-in",
-            treatment: visitTreatment,
-            otherTreatment: visitTreatment === "Other" ? visitOtherTreatment : "",
-            visitNotes,
-          }),
-        });
+        const payload: Record<string, unknown> = {
+          patientId: selectedPatient.id,
+          visitType: "Walk-in",
+          treatment: visitTreatment,
+          otherTreatment: visitTreatment === "Other" ? visitOtherTreatment : "",
+          visitNotes,
+          visitStatus: newVisitStatus,
+          followUpRequired: newVisitFollowUpRequired,
+          ...(newVisitFollowUpRequired
+            ? {
+                nextVisitDate: newVisitNextDate,
+                followUpInstructions: newVisitFollowUpInstructions,
+              }
+            : {}),
+          ...(newVisitBillAmount.trim() !== "" ? { billAmount: billVal } : {}),
+          ...(payVal > 0
+            ? {
+                paymentAmount: payVal,
+                paymentMethod: newVisitPaymentMethod,
+                ...(newVisitPaymentNote.trim()
+                  ? { paymentNote: newVisitPaymentNote.trim() }
+                  : {}),
+              }
+            : {}),
+        };
+        const res = await requestJson<{ payment?: PaymentRecord }>(
+          user,
+          "/api/visits",
+          {
+            method: "POST",
+            body: JSON.stringify(payload),
+          },
+        );
+        recordedPayment = res.payment;
       }
-      inform("Visit created.");
+      inform(
+        recordedPayment
+          ? `Visit saved. Receipt ${recordedPayment.receiptNumber} generated.`
+          : "Visit created.",
+      );
       setVisitFormOpen(false);
-      setVisitNotes("");
-      setVisitOtherTreatment("");
+      resetNewVisitForm();
       await openPatient(selectedPatient.id);
+      if (recordedPayment) setActiveReceipt(recordedPayment);
     } catch (error) {
       inform(error instanceof Error ? error.message : "Could not create the visit.", false);
     } finally {
@@ -878,25 +1117,80 @@ export function PatientsPanel({
   async function addReturnVisit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedPatient || !returnVisit) return;
+
+    const prevOutstanding = roundMoney(
+      Math.max(
+        0,
+        visits.reduce((sum, v) => sum + (Number(v.billAmount) || 0), 0) -
+          visits.reduce((sum, v) => sum + (Number(v.paidAmount) || 0), 0),
+      ),
+    );
+    const billVal = roundMoney(Number(newVisitBillAmount) || 0);
+    const payVal = roundMoney(Number(newVisitPaymentAmount) || 0);
+    const maxPayable = roundMoney(prevOutstanding + billVal);
+
+    if (newVisitFollowUpRequired && !newVisitNextDate) {
+      inform("Choose the next visit date before saving follow-up.", false);
+      return;
+    }
+    if (Number(newVisitBillAmount) < 0 || Number(newVisitPaymentAmount) < 0) {
+      inform("Bill and payment amounts cannot be negative.", false);
+      return;
+    }
+    if (payVal > maxPayable) {
+      inform(
+        `Payment exceeds the remaining unpaid balance of ${formatInr(maxPayable)}.`,
+        false,
+      );
+      return;
+    }
+
     setVisiting(true);
     try {
-      await requestJson(user, "/api/visits", {
-        method: "POST",
-        body: JSON.stringify({
-          patientId: selectedPatient.id,
-          visitType: "Walk-in",
-          treatment: visitTreatment,
-          otherTreatment: visitTreatment === "Other" ? visitOtherTreatment : "",
-          visitNotes,
-          previousFollowUpVisitId: returnVisit.id,
-        }),
-      });
-      inform("Return visit recorded; the previous follow-up is now marked visited.");
+      const payload: Record<string, unknown> = {
+        patientId: selectedPatient.id,
+        visitType: "Walk-in",
+        treatment: visitTreatment,
+        otherTreatment: visitTreatment === "Other" ? visitOtherTreatment : "",
+        visitNotes,
+        previousFollowUpVisitId: returnVisit.id,
+        visitStatus: newVisitStatus,
+        followUpRequired: newVisitFollowUpRequired,
+        ...(newVisitFollowUpRequired
+          ? {
+              nextVisitDate: newVisitNextDate,
+              followUpInstructions: newVisitFollowUpInstructions,
+            }
+          : {}),
+        ...(newVisitBillAmount.trim() !== "" ? { billAmount: billVal } : {}),
+        ...(payVal > 0
+          ? {
+              paymentAmount: payVal,
+              paymentMethod: newVisitPaymentMethod,
+              ...(newVisitPaymentNote.trim()
+                ? { paymentNote: newVisitPaymentNote.trim() }
+                : {}),
+            }
+          : {}),
+      };
+      const res = await requestJson<{ payment?: PaymentRecord }>(
+        user,
+        "/api/visits",
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      );
+      inform(
+        res.payment
+          ? `Return visit recorded. Receipt ${res.payment.receiptNumber} generated.`
+          : "Return visit recorded; the previous follow-up is now marked visited.",
+      );
       setReturnVisit(null);
       setVisitFormOpen(false);
-      setVisitNotes("");
-      setVisitOtherTreatment("");
+      resetNewVisitForm();
       await openPatient(selectedPatient.id);
+      if (res.payment) setActiveReceipt(res.payment);
     } catch (error) {
       inform(error instanceof Error ? error.message : "Could not record the return visit.", false);
     } finally {
@@ -992,12 +1286,14 @@ export function PatientsPanel({
   function backToDirectory() {
     setSelectedPatient(null);
     setVisits([]);
+    setPayments([]);
+    setActiveReceipt(null);
     setEditingPatient(false);
     setVisitFormOpen(false);
     setReturnVisit(null);
     setShowRegistration(false);
     setMessage(null);
-    if (appointment) setQuery(mobileDigits(appointment.whatsappNumber));
+    if (appointment) setQuery(appointment.patientName.trim());
   }
 
   const patientKpis = useMemo(() => {
@@ -1088,17 +1384,30 @@ export function PatientsPanel({
       </header>
 
       {message && (
-        <div role={message.error ? "alert" : "status"} aria-live={message.error ? "assertive" : "polite"} style={{
-          ...PANEL,
-          padding: "12px 16px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "12px",
-          color: message.error ? "#b91c1c" : "#166534",
-          background: message.error ? "#fef2f2" : "#f0fdf4",
-          borderColor: message.error ? "#fecaca" : "#bbf7d0",
-        }}>
+        <div
+          role={message.error ? "alert" : "status"}
+          aria-live={message.error ? "assertive" : "polite"}
+          style={{
+            position: "fixed",
+            top: "20px",
+            right: "20px",
+            zIndex: 120,
+            maxWidth: "min(420px, calc(100vw - 32px))",
+            padding: "13px 16px",
+            borderRadius: "12px",
+            border: `1px solid ${message.error ? "#f87171" : "#86efac"}`,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: "12px",
+            color: message.error ? "#991b1b" : "#166534",
+            background: message.error ? "#fef2f2" : "#f0fdf4",
+            boxShadow: "0 14px 34px rgba(15, 23, 42, 0.2)",
+            fontSize: "13px",
+            fontWeight: 600,
+            lineHeight: 1.45,
+          }}
+        >
           <span>{message.text}</span>
           <button
             type="button"
@@ -1108,16 +1417,16 @@ export function PatientsPanel({
               display: "inline-grid",
               placeItems: "center",
               flexShrink: 0,
-              width: "28px",
-              height: "28px",
+              width: "24px",
+              height: "24px",
               border: 0,
-              borderRadius: "7px",
+              borderRadius: "6px",
               background: "transparent",
               color: "inherit",
               cursor: "pointer",
             }}
           >
-            <X size={17} />
+            <X size={16} />
           </button>
         </div>
       )}
@@ -1223,59 +1532,306 @@ export function PatientsPanel({
                   </a>
                 </article>
 
-                {visitFormOpen && (
-                  <form onSubmit={returnVisit ? addReturnVisit : addVisit} style={{ ...PANEL, display: "grid", gap: "12px" }}>
-                    <strong>{appointment ? "Check in from appointment" : returnVisit ? "Record follow-up return visit" : "New walk-in visit"}</strong>
-                    {appointment && (
-                      <div style={{ padding: "10px 12px", borderRadius: "9px", background: "#f8fafc", color: "#475569", fontSize: "13px" }}>
-                        {appointment.patientName} · {appointment.preferredDate} {appointment.preferredTime} · {appointment.serviceName}
+                {/* Patient Billing Summary */}
+                {(() => {
+                  const totalBilled = roundMoney(
+                    visits.reduce((sum, v) => sum + (Number(v.billAmount) || 0), 0),
+                  );
+                  const totalPaid = roundMoney(
+                    visits.reduce((sum, v) => sum + (Number(v.paidAmount) || 0), 0),
+                  );
+                  const overallOutstanding = roundMoney(Math.max(0, totalBilled - totalPaid));
+                  return (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                        gap: "10px",
+                      }}
+                    >
+                      <div style={{ ...PANEL, padding: "12px 16px" }}>
+                        <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>Total Billed</div>
+                        <strong style={{ fontSize: "18px", color: "#0f172a" }}>{formatInr(totalBilled)}</strong>
                       </div>
-                    )}
-                    <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
-                      <span>Reason / treatment *</span>
-                      <select
-                        style={INPUT}
-                        value={visitTreatment}
-                        onChange={(event) => setVisitTreatment(event.target.value)}
-                        required
+                      <div style={{ ...PANEL, padding: "12px 16px" }}>
+                        <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>Total Paid</div>
+                        <strong style={{ fontSize: "18px", color: "#166534" }}>{formatInr(totalPaid)}</strong>
+                      </div>
+                      <div
+                        style={{
+                          ...PANEL,
+                          padding: "12px 16px",
+                          background: overallOutstanding > 0 ? "#fffbeb" : "#f0fdf4",
+                          borderColor: overallOutstanding > 0 ? "#fcd34d" : "#86efac",
+                        }}
                       >
-                        {CORE_TREATMENTS.map((treatment) => <option key={treatment.title}>{treatment.title}</option>)}
-                        <option value="Other">Other</option>
-                      </select>
-                    </label>
-                    {visitTreatment === "Other" && (
+                        <div style={{ fontSize: "11px", color: overallOutstanding > 0 ? "#92400e" : "#166534", fontWeight: 600 }}>
+                          Overall Outstanding Balance
+                        </div>
+                        <strong style={{ fontSize: "18px", color: overallOutstanding > 0 ? "#b45309" : "#166534" }}>
+                          {formatInr(overallOutstanding)}
+                        </strong>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {visitFormOpen && (() => {
+                  const prevOutstanding = roundMoney(
+                    Math.max(
+                      0,
+                      visits.reduce((sum, v) => sum + (Number(v.billAmount) || 0), 0) -
+                        visits.reduce((sum, v) => sum + (Number(v.paidAmount) || 0), 0),
+                    ),
+                  );
+                  const newBillVal = roundMoney(Number(newVisitBillAmount) || 0);
+                  const newPayVal = roundMoney(Number(newVisitPaymentAmount) || 0);
+                  const newBilling = computeBillingTotals({
+                    previousOutstanding: prevOutstanding,
+                    billAmount: newBillVal,
+                    paidAmount: newPayVal,
+                  });
+                  const newIsOverpaid =
+                    newPayVal > 0 && newPayVal > newBilling.totalPayable;
+                  const newOverpaidBy = newIsOverpaid
+                    ? roundMoney(newPayVal - newBilling.totalPayable)
+                    : 0;
+                  const newStatusColors = newIsOverpaid
+                    ? { bg: "#fee2e2", fg: "#991b1b" }
+                    : newBilling.paymentStatus === "Paid"
+                      ? { bg: "#dcfce7", fg: "#166534" }
+                      : newBilling.paymentStatus === "Partially Paid"
+                        ? { bg: "#fef3c7", fg: "#92400e" }
+                        : { bg: "#fee2e2", fg: "#991b1b" };
+
+                  return (
+                    <form onSubmit={returnVisit ? addReturnVisit : addVisit} style={{ ...PANEL, display: "grid", gap: "14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: "15px" }}>
+                          {appointment ? "Check in from appointment" : returnVisit ? "Record follow-up return visit" : "New walk-in visit"}
+                        </strong>
+                        {!appointment && (
+                          <span
+                            style={{
+                              padding: "3px 10px",
+                              borderRadius: "9999px",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              backgroundColor: newStatusColors.bg,
+                              color: newStatusColors.fg,
+                            }}
+                          >
+                            {newIsOverpaid ? "Overpaid" : newBilling.paymentStatus}
+                          </span>
+                        )}
+                      </div>
+                      {appointment && (
+                        <div style={{ padding: "10px 12px", borderRadius: "9px", background: "#f8fafc", color: "#475569", fontSize: "13px" }}>
+                          {appointment.patientName} · {appointment.preferredDate} {appointment.preferredTime || "Anytime"} · {appointment.serviceName}
+                        </div>
+                      )}
                       <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
-                        <span>Other reason *</span>
-                        <input
+                        <span>Reason / treatment *</span>
+                        <select
                           style={INPUT}
-                          maxLength={120}
+                          value={visitTreatment}
+                          onChange={(event) => setVisitTreatment(event.target.value)}
                           required
-                          value={visitOtherTreatment}
-                          onChange={(event) => setVisitOtherTreatment(event.target.value)}
+                        >
+                          {CORE_TREATMENTS.map((treatment) => <option key={treatment.title}>{treatment.title}</option>)}
+                          <option value="Other">Other</option>
+                        </select>
+                      </label>
+                      {visitTreatment === "Other" && (
+                        <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
+                          <span>Other reason *</span>
+                          <input
+                            style={INPUT}
+                            maxLength={120}
+                            required
+                            value={visitOtherTreatment}
+                            onChange={(event) => setVisitOtherTreatment(event.target.value)}
+                          />
+                        </label>
+                      )}
+                      <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
+                        <span>Administrative note (optional; do not enter clinical details)</span>
+                        <textarea
+                          style={INPUT}
+                          rows={2}
+                          maxLength={500}
+                          value={visitNotes}
+                          onChange={(event) => setVisitNotes(event.target.value)}
                         />
                       </label>
-                    )}
-                    <label style={{ display: "grid", gap: "6px", color: "#334155", fontSize: "13px" }}>
-                      <span>Administrative note (optional; do not enter clinical details)</span>
-                      <textarea
-                        style={INPUT}
-                        rows={2}
-                        maxLength={500}
-                        value={visitNotes}
-                        onChange={(event) => setVisitNotes(event.target.value)}
-                      />
-                    </label>
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                      <button type="submit" disabled={visiting} style={PRIMARY_BUTTON}>
-                        <Check size={15} /> {visiting ? "Creating…" : appointment ? "Check in & create visit" : "Create visit"}
-                      </button>
-                      <button type="button" style={SECONDARY_BUTTON} onClick={() => {
-                        setVisitFormOpen(false);
-                        setReturnVisit(null);
-                      }}>Cancel</button>
-                    </div>
-                  </form>
-                )}
+
+                      {!appointment && (
+                        <>
+                          {/* Visit Status & Follow-up (Optional) */}
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", paddingTop: "10px", borderTop: "1px dashed #cbd5e1" }}>
+                            <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
+                              <span>Visit status</span>
+                              <select
+                                style={INPUT}
+                                value={newVisitStatus}
+                                onChange={(e) => setNewVisitStatus(e.target.value as typeof newVisitStatus)}
+                              >
+                                {["Waiting", "Completed", "Cancelled"].map((s) => (
+                                  <option key={s} value={s}>{s}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
+                              <span>Doctor advised follow-up?</span>
+                              <select
+                                style={INPUT}
+                                value={newVisitFollowUpRequired ? "yes" : "no"}
+                                onChange={(e) => setNewVisitFollowUpRequired(e.target.value === "yes")}
+                              >
+                                <option value="no">No follow-up required</option>
+                                <option value="yes">Follow-up required</option>
+                              </select>
+                            </label>
+                            {newVisitFollowUpRequired && (
+                              <>
+                                <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
+                                  <span>Next visit date *</span>
+                                  <input
+                                    style={INPUT}
+                                    type="date"
+                                    min={indiaToday()}
+                                    required
+                                    value={newVisitNextDate}
+                                    onChange={(e) => setNewVisitNextDate(e.target.value)}
+                                  />
+                                </label>
+                                <label style={{ display: "grid", gap: "5px", color: "#334155", fontSize: "13px" }}>
+                                  <span>Follow-up instructions (optional)</span>
+                                  <input
+                                    style={INPUT}
+                                    maxLength={500}
+                                    value={newVisitFollowUpInstructions}
+                                    onChange={(e) => setNewVisitFollowUpInstructions(e.target.value)}
+                                  />
+                                </label>
+                              </>
+                            )}
+                          </div>
+
+                          {/* Billing & Payment (Optional) */}
+                          <div style={{ display: "grid", gap: "10px", paddingTop: "10px", borderTop: "1px dashed #cbd5e1" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                              Billing &amp; Payment (optional)
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px", alignItems: "end" }}>
+                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                <span style={{ color: "#64748b" }}>Previous Outstanding</span>
+                                <div style={{ ...INPUT, background: "#f8fafc", color: prevOutstanding > 0 ? "#b45309" : "#334155", fontWeight: 600 }}>
+                                  {formatInr(prevOutstanding)}
+                                </div>
+                              </div>
+                              <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+                                <span>Current Visit Bill (₹)</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  placeholder="0"
+                                  style={INPUT}
+                                  value={newVisitBillAmount}
+                                  onChange={(e) => setNewVisitBillAmount(e.target.value)}
+                                />
+                              </label>
+                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                <span style={{ color: "#64748b" }}>Total Payable</span>
+                                <div style={{ ...INPUT, background: "#eef2ff", color: "#3730a3", fontWeight: 700 }}>
+                                  {formatInr(newBilling.totalPayable)}
+                                </div>
+                              </div>
+                              <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                                <span style={{ color: "#64748b" }}>Remaining Unpaid</span>
+                                <div
+                                  style={{
+                                    ...INPUT,
+                                    background: newIsOverpaid ? "#fee2e2" : newBilling.balanceAmount > 0 ? "#fef3c7" : "#dcfce7",
+                                    color: newIsOverpaid ? "#991b1b" : newBilling.balanceAmount > 0 ? "#92400e" : "#166534",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {formatInr(newBilling.balanceAmount)}
+                                </div>
+                              </div>
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", alignItems: "end" }}>
+                              <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+                                <span>Paid Amount Received Now (₹)</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  placeholder="Enter amount paid"
+                                  style={{
+                                    ...INPUT,
+                                    ...(newIsOverpaid
+                                      ? { borderColor: "#dc2626", backgroundColor: "#fef2f2", color: "#991b1b" }
+                                      : {}),
+                                  }}
+                                  value={newVisitPaymentAmount}
+                                  onChange={(e) => setNewVisitPaymentAmount(e.target.value)}
+                                />
+                                {newIsOverpaid && (
+                                  <small style={{ color: "#dc2626", fontWeight: 600, fontSize: "11px" }}>
+                                    Exceeds remaining unpaid balance of {formatInr(newBilling.totalPayable)} by {formatInr(newOverpaidBy)}.
+                                  </small>
+                                )}
+                              </label>
+                              <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+                                <span>Payment Method</span>
+                                <select
+                                  style={INPUT}
+                                  value={newVisitPaymentMethod}
+                                  onChange={(e) => setNewVisitPaymentMethod(e.target.value as PaymentMethod)}
+                                >
+                                  {PAYMENT_METHODS.map((m) => (
+                                    <option key={m} value={m}>{m}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label style={{ display: "grid", gap: "4px", color: "#334155", fontSize: "12px" }}>
+                                <span>Payment Note (optional)</span>
+                                <input
+                                  type="text"
+                                  maxLength={200}
+                                  placeholder="UPI ref / remark"
+                                  style={INPUT}
+                                  value={newVisitPaymentNote}
+                                  onChange={(e) => setNewVisitPaymentNote(e.target.value)}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <button
+                          type="button"
+                          style={SECONDARY_BUTTON}
+                          onClick={() => {
+                            setVisitFormOpen(false);
+                            setReturnVisit(null);
+                            resetNewVisitForm();
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" disabled={visiting} style={PRIMARY_BUTTON}>
+                          <Check size={15} /> {visiting ? "Saving…" : appointment ? "Check in & create visit" : "Save Visit"}
+                        </button>
+                      </div>
+                    </form>
+                  );
+                })()}
 
                 <div style={{ display: "grid", gap: "10px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
@@ -1305,9 +1861,12 @@ export function PatientsPanel({
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Note</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Visit Status</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Follow-up</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Bill</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Prev. Due</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Visit Bill</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Total Payable</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Paid</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Due</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Unpaid</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Payment</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1329,6 +1888,21 @@ export function PatientsPanel({
                                     : v.followUpStatus === "Cancelled"
                                       ? { bg: "#f1f5f9", fg: "#64748b" }
                                       : { bg: "#cffafe", fg: "#0e7490" };
+                              const billing = computeBillingTotals({
+                                previousOutstanding: Number(v.previousOutstanding) || 0,
+                                billAmount: Number(v.billAmount) || 0,
+                                paidAmount: Number(v.paidAmount) || 0,
+                              });
+                              const hasBilling =
+                                typeof v.billAmount === "number" ||
+                                typeof v.paidAmount === "number" ||
+                                typeof v.previousOutstanding === "number";
+                              const payStatusColors =
+                                billing.paymentStatus === "Paid"
+                                  ? { bg: "#dcfce7", fg: "#166534" }
+                                  : billing.paymentStatus === "Partially Paid"
+                                    ? { bg: "#fef3c7", fg: "#92400e" }
+                                    : { bg: "#fee2e2", fg: "#991b1b" };
                               return (
                                 <tr key={v.id} style={{ backgroundColor: "#ffffff" }}>
                                   <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#64748b", fontWeight: 600 }}>
@@ -1390,32 +1964,43 @@ export function PatientsPanel({
                                       </div>
                                     )}
                                   </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
-                                    {typeof v.billAmount === "number" ? `₹${v.billAmount}` : "—"}
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", color: billing.previousOutstanding > 0 ? "#b45309" : "#64748b" }}>
+                                    {hasBilling ? formatInr(billing.previousOutstanding) : "—"}
                                   </td>
                                   <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
-                                    {typeof v.paidAmount === "number" ? `₹${v.paidAmount}` : "—"}
+                                    {hasBilling ? formatInr(billing.billAmount) : "—"}
                                   </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
-                                    {typeof v.billAmount === "number" ? (
-                                      (() => {
-                                        const due = Math.max(0, v.billAmount - (v.paidAmount ?? 0));
-                                        return (
-                                          <span
-                                            style={{
-                                              display: "inline-block",
-                                              padding: "2px 8px",
-                                              borderRadius: "9999px",
-                                              fontSize: "12px",
-                                              fontWeight: 700,
-                                              backgroundColor: due > 0 ? "#fef3c7" : "#dcfce7",
-                                              color: due > 0 ? "#92400e" : "#166534",
-                                            }}
-                                          >
-                                            {due > 0 ? `₹${due}` : "Paid"}
-                                          </span>
-                                        );
-                                      })()
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 }}>
+                                    {hasBilling ? formatInr(billing.totalPayable) : "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", color: "#166534" }}>
+                                    {hasBilling ? formatInr(billing.paidAmount) : "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", fontWeight: 700, color: billing.balanceAmount > 0 ? "#92400e" : "#166534" }}>
+                                    {hasBilling ? formatInr(billing.balanceAmount) : "—"}
+                                  </td>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
+                                    {hasBilling ? (
+                                      <div style={{ display: "grid", gap: "2px", justifyItems: "start" }}>
+                                        <span
+                                          style={{
+                                            display: "inline-block",
+                                            padding: "2px 8px",
+                                            borderRadius: "9999px",
+                                            fontSize: "11px",
+                                            fontWeight: 700,
+                                            backgroundColor: payStatusColors.bg,
+                                            color: payStatusColors.fg,
+                                          }}
+                                        >
+                                          {billing.paymentStatus}
+                                        </span>
+                                        {v.lastPaymentMethod && (
+                                          <small style={{ fontSize: "11px", color: "#64748b" }}>
+                                            {v.lastPaymentMethod}
+                                          </small>
+                                        )}
+                                      </div>
                                     ) : (
                                       "—"
                                     )}
@@ -1426,33 +2011,24 @@ export function PatientsPanel({
                           </tbody>
                           <tfoot>
                             {(() => {
-                              const totalBill = visits.reduce(
-                                (sum, v) => sum + (typeof v.billAmount === "number" ? v.billAmount : 0),
-                                0,
+                              const totalBill = roundMoney(
+                                visits.reduce((sum, v) => sum + (Number(v.billAmount) || 0), 0),
                               );
-                              const totalPaid = visits.reduce(
-                                (sum, v) => sum + (typeof v.paidAmount === "number" ? v.paidAmount : 0),
-                                0,
+                              const totalPaid = roundMoney(
+                                visits.reduce((sum, v) => sum + (Number(v.paidAmount) || 0), 0),
                               );
-                              const totalDue = visits.reduce(
-                                (sum, v) =>
-                                  sum +
-                                  (typeof v.billAmount === "number"
-                                    ? Math.max(0, v.billAmount - (v.paidAmount ?? 0))
-                                    : 0),
-                                0,
-                              );
+                              const totalDue = roundMoney(Math.max(0, totalBill - totalPaid));
                               return (
                                 <tr style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#0f172a" }}>
                                   <td
-                                    colSpan={7}
+                                    colSpan={8}
                                     style={{
                                       padding: "10px 12px",
                                       border: "1px solid #cbd5e1",
                                       textAlign: "left",
                                     }}
                                   >
-                                    Total
+                                    Overall Account Summary
                                   </td>
                                   <td
                                     style={{
@@ -1462,7 +2038,7 @@ export function PatientsPanel({
                                       whiteSpace: "nowrap",
                                     }}
                                   >
-                                    ₹{totalBill}
+                                    {formatInr(totalBill)}
                                   </td>
                                   <td
                                     style={{
@@ -1470,9 +2046,21 @@ export function PatientsPanel({
                                       border: "1px solid #cbd5e1",
                                       textAlign: "right",
                                       whiteSpace: "nowrap",
+                                      color: "#64748b",
                                     }}
                                   >
-                                    ₹{totalPaid}
+                                    —
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      textAlign: "right",
+                                      whiteSpace: "nowrap",
+                                      color: "#166534",
+                                    }}
+                                  >
+                                    {formatInr(totalPaid)}
                                   </td>
                                   <td
                                     style={{
@@ -1493,8 +2081,17 @@ export function PatientsPanel({
                                         color: totalDue > 0 ? "#92400e" : "#166534",
                                       }}
                                     >
-                                      {totalDue > 0 ? `₹${totalDue}` : "Paid"}
+                                      {totalDue > 0 ? formatInr(totalDue) : "Paid"}
                                     </span>
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "10px 12px",
+                                      border: "1px solid #cbd5e1",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    {totalDue > 0 ? (totalPaid > 0 ? "Partially Paid" : "Unpaid") : totalBill > 0 ? "Paid" : "—"}
                                   </td>
                                 </tr>
                               );
@@ -1509,12 +2106,97 @@ export function PatientsPanel({
                             visit={visit}
                             user={user}
                             onUpdated={() => void openPatient(selectedPatient)}
+                            onPaymentRecorded={(payment) => setActiveReceipt(payment)}
                             notify={inform}
                           />
                         ))}
                     </>
                   )}
                 </div>
+
+                {/* Payment History & Receipts */}
+                <div style={{ display: "grid", gap: "10px", marginTop: "6px" }}>
+                  <h3 style={{ margin: 0, color: "#0f172a" }}>
+                    Payment History &amp; Receipts ({payments.length})
+                  </h3>
+                  {payments.length === 0 ? (
+                    <div style={{ ...PANEL, color: "#64748b" }}>
+                      No payments recorded for this patient yet.
+                    </div>
+                  ) : (
+                    <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: "8px", backgroundColor: "#ffffff" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
+                        <thead>
+                          <tr style={{ backgroundColor: "#0f172a", color: "#ffffff", fontSize: "12px", fontWeight: 700 }}>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt #</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Date</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Visit ID</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Treatment</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Method</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155", textAlign: "right" }}>Amount Paid</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155", textAlign: "right" }}>Unpaid After</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Recorded By</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {payments.map((p) => (
+                            <tr key={p.id} style={{ backgroundColor: "#ffffff" }}>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 700, color: "#5b46d9", whiteSpace: "nowrap" }}>
+                                {p.receiptNumber}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
+                                {p.createdAt
+                                  ? new Date(p.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+                                  : "—"}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
+                                {p.visitCode || p.visitId}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
+                                {p.treatment}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600 }}>
+                                {p.paymentMethod}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", fontWeight: 700, color: "#166534", whiteSpace: "nowrap" }}>
+                                {formatInr(p.amount)}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", fontWeight: 600, color: p.remainingUnpaid > 0 ? "#92400e" : "#166534", whiteSpace: "nowrap" }}>
+                                {formatInr(p.remainingUnpaid)}
+                              </td>
+                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#475569" }}>
+                                {p.recordedBy?.name || p.recordedBy?.email || "—"}
+                              </td>
+                              <td style={{ padding: "6px 10px", border: "1px solid #cbd5e1" }}>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveReceipt(p)}
+                                  style={{
+                                    ...SECONDARY_BUTTON,
+                                    padding: "5px 10px",
+                                    fontSize: "12px",
+                                    borderRadius: "6px",
+                                  }}
+                                >
+                                  <Receipt size={13} /> Receipt
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {activeReceipt && (
+                  <PaymentReceiptModal
+                    payment={activeReceipt}
+                    patientMobile={selectedPatient.mobileNumber}
+                    onClose={() => setActiveReceipt(null)}
+                  />
+                )}
               </>
             )}
           </div>
@@ -1546,7 +2228,7 @@ export function PatientsPanel({
                 <div>
                   <strong>Appointment check-in</strong>
                   <div style={{ marginTop: "4px", color: "#475569", fontSize: "13px" }}>
-                    {appointment.patientName} · {appointment.whatsappNumber} · {appointment.preferredDate} at {appointment.preferredTime}
+                    {appointment.patientName} · {appointment.whatsappNumber} · {appointment.preferredDate} at {appointment.preferredTime || "Anytime"}
                   </div>
                   <div style={{ marginTop: "4px", color: "#475569", fontSize: "13px" }}>
                     Search for the existing patient or register a new profile before creating the visit.

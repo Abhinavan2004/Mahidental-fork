@@ -12,12 +12,12 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#121328",
     icons: [
       {
-        src: "/apple-touch-icon.png",
+        src: "/apple-touch-icon.png?v=2",
         sizes: "180x180",
         type: "image/png",
       },
       {
-        src: "/favicon-512x512.png",
+        src: "/favicon-512x512.png?v=2",
         sizes: "512x512",
         type: "image/png",
       },

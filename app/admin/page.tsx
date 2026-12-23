@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   LogOut,
   Phone,
+  RefreshCw,
   Settings,
   UserRound,
   UsersRound,
@@ -122,6 +123,8 @@ export default function AdminPage() {
   const [dateFilter, setDateFilter] = useState("");
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // New gallery form
   const [galTitle, setGalTitle] = useState("");
@@ -205,7 +208,7 @@ export default function AdminPage() {
     };
   }, [user]);
 
-  async function loadAll(u: User) {
+  async function loadAll(u: User, preserveTab = false) {
     setLoading(true);
     try {
       const token = await u.getIdToken();
@@ -219,7 +222,7 @@ export default function AdminPage() {
       const session = await sessionRes.json();
       const staffRole = session.role as ClinicRole;
       setRole(staffRole);
-      if (staffRole === "receptionist") setTab("Appointments");
+      if (staffRole === "receptionist" && !preserveTab) setTab("Appointments");
 
       const apptRes = await fetch("/api/appointments", { headers });
       if (apptRes.status === 401) {
@@ -268,6 +271,52 @@ export default function AdminPage() {
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleRefresh() {
+    if (!user || refreshing) return;
+    setRefreshing(true);
+    try {
+      if (tab === "Patients") {
+        setRefreshKey((k) => k + 1);
+      } else if (tab === "Appointments") {
+        await reloadAppointments();
+      } else if (tab === "Gallery") {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/admin/data?collection=gallery", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Failed to refresh gallery");
+        const d = await res.json();
+        setGallery(d.items || []);
+      } else {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/admin/data?collection=clinicSettings", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Failed to refresh settings");
+        const d = await res.json();
+        const cfg = (d.items || []).find((i: { id: string }) => i.id === "main");
+        if (cfg) {
+          if (cfg.doctorName) setDoctorName(cfg.doctorName);
+          if (cfg.doctorQualification) setDoctorQualification(cfg.doctorQualification);
+          if (cfg.doctorSpecialty) setDoctorSpecialty(cfg.doctorSpecialty);
+          if (cfg.establishedYear) setEstablishedYear(cfg.establishedYear);
+          if (cfg.clinicLocation) setClinicLocation(cfg.clinicLocation);
+          if (cfg.doctorBio) setDoctorBio(cfg.doctorBio);
+          if (cfg.doctorPhotoUrl) setDoctorPhotoUrl(cfg.doctorPhotoUrl);
+          if (cfg.phone1) setClinicPhone1(cfg.phone1);
+          if (cfg.phone2) setClinicPhone2(cfg.phone2);
+          if (cfg.workingHours) setClinicHours(cfg.workingHours);
+          if (cfg.address) setClinicAddress(cfg.address);
+        }
+      }
+      showNotice(`${tab} refreshed.`, "success");
+    } catch {
+      showNotice("Could not refresh records.", "error");
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -593,7 +642,7 @@ export default function AdminPage() {
         >
           <div style={{ display: "grid", gap: "6px", textAlign: "center" }}>
             <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
-              <img src="/mahi-logo.png" alt="" width={28} height={28} style={{ borderRadius: "50%" }} />
+              <img src="/mahi-logo.png?v=2" alt="" width={28} height={28} style={{ borderRadius: "50%" }} />
               <span style={{ fontSize: "18px", fontWeight: 700, letterSpacing: "0.02em" }}>
                 MAHIDENTAL CARE
               </span>
@@ -744,7 +793,7 @@ export default function AdminPage() {
       >
         <div style={{ display: "grid", gap: "24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "0 8px" }}>
-            <img src="/mahi-logo.png" alt="" width={26} height={26} style={{ borderRadius: "50%" }} />
+            <img src="/mahi-logo.png?v=2" alt="" width={26} height={26} style={{ borderRadius: "50%" }} />
             <span style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a" }}>
               MAHI DENTAL
             </span>
@@ -820,26 +869,50 @@ export default function AdminPage() {
               Signed in as {user.email}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => signOut(getFirebaseAuth())}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "10px 16px",
-              borderRadius: "10px",
-              border: 0,
-              backgroundColor: "#dc2626",
-              color: "#ffffff",
-              cursor: "pointer",
-              fontSize: "14px",
-              fontWeight: 600,
-            }}
-          >
-            <LogOut size={16} />
-            Sign Out
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              disabled={refreshing || loading}
+              onClick={() => void handleRefresh()}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "10px 16px",
+                borderRadius: "10px",
+                border: "1px solid #cbd5e1",
+                backgroundColor: "#ffffff",
+                color: "#334155",
+                cursor: refreshing || loading ? "not-allowed" : "pointer",
+                fontSize: "14px",
+                fontWeight: 600,
+                opacity: refreshing || loading ? 0.7 : 1,
+              }}
+            >
+              <RefreshCw size={16} />
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+            <button
+              type="button"
+              onClick={() => signOut(getFirebaseAuth())}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "10px 16px",
+                borderRadius: "10px",
+                border: 0,
+                backgroundColor: "#dc2626",
+                color: "#ffffff",
+                cursor: "pointer",
+                fontSize: "14px",
+                fontWeight: 600,
+              }}
+            >
+              <LogOut size={16} />
+              Sign Out
+            </button>
+          </div>
         </div>
 
         {/* KPI Summary Card (Appointments only) */}
@@ -931,6 +1004,7 @@ export default function AdminPage() {
             user={user}
             canManageStaff={role === "admin"}
             appointment={checkInAppointment}
+            refreshKey={refreshKey}
             onAppointmentHandled={() => {
               setCheckInAppointment(null);
               void reloadAppointments();
@@ -1050,7 +1124,7 @@ export default function AdminPage() {
                           {a.preferredDate}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#334155", whiteSpace: "nowrap" }}>
-                          {a.preferredTime}
+                          {a.preferredTime || "Anytime"}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#475569" }}>
                           {a.message ? a.message : "—"}
@@ -1135,11 +1209,13 @@ export default function AdminPage() {
                                 gap: "4px",
                                 padding: "5px 10px",
                                 borderRadius: "6px",
-                                border: "1px solid #cbd5e1",
-                                backgroundColor: "#ffffff",
-                                color: "#0f172a",
+                                border: "1px solid #15803d",
+                                backgroundColor: "#16a34a",
+                                color: "#ffffff",
                                 fontSize: "12px",
+                                fontWeight: 600,
                                 textDecoration: "none",
+                                whiteSpace: "nowrap",
                               }}
                             >
                               <Phone size={12} />

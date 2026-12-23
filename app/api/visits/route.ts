@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue, type DocumentData } from "firebase-admin/firestore";
+import {
+  computeBillingTotals,
+  PAYMENT_METHODS,
+  roundMoney,
+  type PaymentMethod,
+} from "@/lib/billing";
 import { CORE_TREATMENTS } from "@/lib/coreTreatments";
 import { getAdminDb, verifyClinicStaffRequest } from "@/lib/firebase/admin";
 import {
   auditName,
-  FOLLOW_UP_STATUSES,
+  clinicTodayIso,
   isValidIsoDate,
   serializeTimestamp,
   VISIT_STATUSES,
@@ -146,6 +152,29 @@ export async function POST(req: NextRequest) {
     ? body.otherTreatment.trim()
     : "";
   const visitNotes = typeof body.visitNotes === "string" ? body.visitNotes.trim() : "";
+  const visitStatusRaw = typeof body.visitStatus === "string" ? body.visitStatus.trim() : "";
+  const visitStatus = visitStatusRaw || "Waiting";
+  const followUpRequired = body.followUpRequired === true;
+  const nextVisitDate = typeof body.nextVisitDate === "string" ? body.nextVisitDate.trim() : "";
+  const followUpInstructions = typeof body.followUpInstructions === "string"
+    ? body.followUpInstructions.trim()
+    : "";
+
+  const billAmountInput =
+    typeof body.billAmount === "number" && Number.isFinite(body.billAmount)
+      ? roundMoney(body.billAmount)
+      : 0;
+  const paymentAmountInput =
+    typeof body.paymentAmount === "number" && Number.isFinite(body.paymentAmount)
+      ? roundMoney(body.paymentAmount)
+      : 0;
+  const hasNewPayment = paymentAmountInput > 0;
+  const paymentMethodRaw = typeof body.paymentMethod === "string"
+    ? body.paymentMethod.trim()
+    : "Cash";
+  const paymentNote = typeof body.paymentNote === "string"
+    ? body.paymentNote.trim().slice(0, 200)
+    : "";
 
   if (
     !patientId ||
@@ -153,11 +182,17 @@ export async function POST(req: NextRequest) {
     !VALID_TREATMENTS.has(treatment) ||
     (treatment === "Other" && (!otherTreatment || otherTreatment.length > 120)) ||
     visitNotes.length > 500 ||
+    followUpInstructions.length > 500 ||
+    !VISIT_STATUSES.includes(visitStatus as (typeof VISIT_STATUSES)[number]) ||
+    (followUpRequired && (!isValidIsoDate(nextVisitDate) || nextVisitDate < clinicTodayIso())) ||
+    (typeof body.billAmount === "number" && body.billAmount < 0) ||
+    (typeof body.paymentAmount === "number" && body.paymentAmount < 0) ||
+    (hasNewPayment && !PAYMENT_METHODS.includes(paymentMethodRaw as PaymentMethod)) ||
     (visitType === "Appointment" && !appointmentId) ||
     (visitType === "Walk-in" && appointmentId)
   ) {
     return NextResponse.json(
-      { error: "Check the visit details and try again." },
+      { error: "Check the visit, follow-up, and billing details and try again." },
       { status: 400, headers: NO_STORE },
     );
   }
@@ -165,6 +200,7 @@ export async function POST(req: NextRequest) {
   const db = getAdminDb();
   const visitRef = db.collection("visits").doc();
   const visitCounter = readableRecordCounter(db, "visits");
+  const paymentCounterRef = db.collection("counters").doc("paymentsReadableIds");
   const patientRef = db.collection("patients").doc(patientId);
   const appointmentRef = appointmentId
     ? db.collection("appointments").doc(appointmentId)
@@ -218,9 +254,40 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const existingVisitsSnap = await transaction.get(
+        db.collection("visits").where("patientId", "==", patientId),
+      );
       const sequence = await transaction.get(visitCounter);
+      const paymentCounterSnap = hasNewPayment
+        ? await transaction.get(paymentCounterRef)
+        : null;
+
+      const sumBill = roundMoney(
+        existingVisitsSnap.docs.reduce((sum, doc) => sum + (Number(doc.get("billAmount")) || 0), 0),
+      );
+      const sumPaid = roundMoney(
+        existingVisitsSnap.docs.reduce((sum, doc) => sum + (Number(doc.get("paidAmount")) || 0), 0),
+      );
+      const previousOutstanding = roundMoney(Math.max(0, sumBill - sumPaid));
+      const totalPayablePreview = roundMoney(previousOutstanding + billAmountInput);
+
+      if (hasNewPayment && paymentAmountInput > totalPayablePreview) {
+        return {
+          error: `Payment exceeds the remaining unpaid balance of ₹${totalPayablePreview}.`,
+          status: 400,
+        };
+      }
+
+      const initialBilling = computeBillingTotals({
+        previousOutstanding,
+        billAmount: billAmountInput,
+        paidAmount: paymentAmountInput,
+      });
+
       const nextNumber = Number(sequence.get("lastNumber") || 100) + 1;
       const visitCode = nextReadableRecordId("visits", nextNumber);
+      const paymentMethod = paymentMethodRaw as PaymentMethod;
+      const resolvedTreatment = treatment === "Other" ? otherTreatment : treatment;
       const visit = {
         visitCode,
         patientId,
@@ -230,12 +297,18 @@ export async function POST(req: NextRequest) {
           : {}),
         visitDate: now,
         visitType,
-        treatment: treatment === "Other" ? otherTreatment : treatment,
+        treatment: resolvedTreatment,
         ...(treatment === "Other" ? { treatmentOption: "Other" } : {}),
         ...(visitNotes ? { visitNotes } : {}),
-        visitStatus: "Waiting",
-        followUpRequired: false,
-        followUpStatus: null,
+        visitStatus,
+        followUpRequired,
+        ...(followUpRequired ? { nextVisitDate } : {}),
+        ...(followUpRequired && followUpInstructions ? { followUpInstructions } : {}),
+        followUpStatus: followUpRequired ? "Scheduled" : null,
+        ...initialBilling,
+        ...(hasNewPayment
+          ? { lastPaymentMethod: paymentMethod, lastPaymentAt: now }
+          : {}),
         createdBy: {
           uid: access.user.uid,
           name: auditName(access.user),
@@ -244,8 +317,55 @@ export async function POST(req: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
+
+      const nextPatientOutstanding = roundMoney(
+        Math.max(0, sumBill + initialBilling.billAmount - (sumPaid + initialBilling.paidAmount)),
+      );
+
+      let createdPayment: Record<string, unknown> | null = null;
       transaction.set(visitCounter, { lastNumber: nextNumber }, { merge: true });
       transaction.create(visitRef, visit);
+      transaction.update(patientRef, {
+        outstandingBalance: nextPatientOutstanding,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      if (hasNewPayment) {
+        const nextPaymentNumber = Number(paymentCounterSnap?.get("lastNumber") || 100) + 1;
+        const receiptNumber = `MDC-R${nextPaymentNumber}`;
+        const paymentRef = db.collection("payments").doc();
+        const paymentDoc = {
+          receiptNumber,
+          patientId,
+          patientCode: String(patient.get("patientCode") || ""),
+          patientName: String(patient.get("fullName") || ""),
+          visitId: visitRef.id,
+          visitCode,
+          treatment: resolvedTreatment,
+          amount: paymentAmountInput,
+          paymentMethod,
+          previousOutstanding: initialBilling.previousOutstanding,
+          currentVisitBill: initialBilling.billAmount,
+          totalPayable: initialBilling.totalPayable,
+          totalPaidBefore: 0,
+          totalPaidAfter: initialBilling.paidAmount,
+          remainingUnpaid: initialBilling.balanceAmount,
+          paymentStatus: initialBilling.paymentStatus,
+          ...(paymentNote ? { note: paymentNote } : {}),
+          recordedBy: {
+            uid: access.user.uid,
+            name: auditName(access.user),
+            email: access.user.email || "",
+            role: access.role,
+          },
+          createdAtIso: now,
+          createdAt: FieldValue.serverTimestamp(),
+        };
+        transaction.set(paymentCounterRef, { lastNumber: nextPaymentNumber }, { merge: true });
+        transaction.create(paymentRef, paymentDoc);
+        createdPayment = { id: paymentRef.id, ...paymentDoc, createdAt: now };
+      }
+
       if (appointmentRef) {
         transaction.update(appointmentRef, {
           patientId,
@@ -267,6 +387,7 @@ export async function POST(req: NextRequest) {
       }
       return {
         visit: { id: visitRef.id, ...visit, createdAt: now, updatedAt: now },
+        ...(createdPayment ? { payment: createdPayment } : {}),
       };
     });
 
@@ -277,7 +398,10 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { visit: result.visit },
+      {
+        visit: result.visit,
+        ...(result.payment ? { payment: result.payment } : {}),
+      },
       { status: 201, headers: NO_STORE },
     );
   } catch {

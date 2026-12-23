@@ -45,12 +45,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon-512x512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/favicon-16x16.png?v=2", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32x32.png?v=2", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-512x512.png?v=2", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180" }],
   },
   openGraph: {
     title: "Mahi Dental Care | Best Dental Hospital & Dentist in Pileru",
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/mahi-hero-logo.webp",
+        url: "/mahi-hero-logo.webp?v=2",
         width: 1024,
         height: 1024,
         alt: "Mahi Dental Care — Multi-Speciality Dental Hospital in Pileru",
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     title: "Mahi Dental Care | Best Dental Hospital in Pileru",
     description:
       "Multi-Speciality Dental Hospital in Pileru, Andhra Pradesh. Root canal, implants, braces, whitening & kids care. Open daily 9:00 AM–9:00 PM.",
-    images: ["/mahi-hero-logo.webp"],
+    images: ["/mahi-hero-logo.webp?v=2"],
   },
 };
 
@@ -91,8 +91,8 @@ const localBusinessSchema = {
   description:
     "Multi-Speciality Dental Hospital in Pileru, Andhra Pradesh offering painless root canal treatment, dental implants, orthodontics, cosmetic dentistry, dentures, and pediatric dental care.",
   url: siteUrl,
-  logo: `${siteUrl}/mahi-hero-logo.webp`,
-  image: `${siteUrl}/mahi-hero-logo.webp`,
+  logo: `${siteUrl}/mahi-hero-logo.webp?v=2`,
+  image: `${siteUrl}/mahi-hero-logo.webp?v=2`,
   telephone: "+91-81213-29450",
   priceRange: "₹₹",
   currenciesAccepted: "INR",

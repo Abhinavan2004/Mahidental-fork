@@ -48,7 +48,8 @@ export function isValidAppointmentDateTime(
   now: Date = new Date(),
 ) {
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!dateParts || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+  if (!dateParts) return false;
+  if (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     return false;
   }
 
@@ -63,7 +64,7 @@ export function isValidAppointmentDateTime(
 
   const current = getClinicDateTime(now);
   if (date < current.date) return false;
-  if (date > current.date) return true;
+  if (date > current.date || !time) return true;
   return current.minTime !== undefined && time >= current.minTime;
 }
 

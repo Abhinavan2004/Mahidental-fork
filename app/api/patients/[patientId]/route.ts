@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue, type DocumentData } from "firebase-admin/firestore";
 import { getAdminDb, verifyClinicStaffRequest } from "@/lib/firebase/admin";
+import { computeBillingTotals, roundMoney } from "@/lib/billing";
 import {
   auditName,
   clinicTodayIso,
@@ -79,8 +80,54 @@ export async function GET(req: NextRequest, context: RouteContext) {
         });
       })
       .sort((a, b) => String(b.visitDate).localeCompare(String(a.visitDate)));
+
+    const paymentSnapshot = await db
+      .collection("payments")
+      .where("patientId", "==", patientId)
+      .limit(500)
+      .get();
+    const payments = paymentSnapshot.docs
+      .map((doc) => {
+        const d = doc.data();
+        return {
+          id: doc.id,
+          ...d,
+          createdAt: serializeTimestamp(d.createdAt) || String(d.createdAtIso || "") || null,
+        };
+      })
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+    const totalBilled = roundMoney(
+      visitSnapshot.docs.reduce((sum, doc) => sum + (Number(doc.get("billAmount")) || 0), 0),
+    );
+    const totalPaid = roundMoney(
+      visitSnapshot.docs.reduce((sum, doc) => sum + (Number(doc.get("paidAmount")) || 0), 0),
+    );
+    const computedOutstanding = roundMoney(Math.max(0, totalBilled - totalPaid));
+    const serializedPatient = {
+      ...serialize(patientDoc.id, patientDoc.data()!),
+      outstandingBalance: computedOutstanding,
+    };
+
+    const visitsWithBilling = visits.map((v) => {
+      const rec = v as Record<string, unknown>;
+      const hasPrev = typeof rec.previousOutstanding === "number";
+      const hasBill = typeof rec.billAmount === "number";
+      const hasPaid = typeof rec.paidAmount === "number";
+      if (!hasPrev && !hasBill && !hasPaid) return v;
+      const totals = computeBillingTotals({
+        previousOutstanding: hasPrev ? Number(rec.previousOutstanding) : 0,
+        billAmount: hasBill ? Number(rec.billAmount) : 0,
+        paidAmount: hasPaid ? Number(rec.paidAmount) : 0,
+      });
+      return {
+        ...v,
+        ...totals,
+      };
+    });
+
     return NextResponse.json(
-      { patient: serialize(patientDoc.id, patientDoc.data()!), visits },
+      { patient: serializedPatient, visits: visitsWithBilling, payments },
       { headers: NO_STORE },
     );
   } catch {
@@ -123,9 +170,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     !fullName ||
     fullName.length > 100 ||
     !/^\d{10}$/.test(mobileNumber) ||
-    !dateOfBirth ||
-    !isValidIsoDate(dateOfBirth) ||
-    dateOfBirth > today ||
+    (dateOfBirth && (!isValidIsoDate(dateOfBirth) || dateOfBirth > today)) ||
     !GENDERS.includes(gender as (typeof GENDERS)[number]) ||
     address.length > 500
   ) {
@@ -164,7 +209,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         fullName,
         searchName: fullName.toLowerCase(),
         mobileNumber,
-        dateOfBirth,
+        dateOfBirth: dateOfBirth || FieldValue.delete(),
         gender,
         address: address || FieldValue.delete(),
         updatedBy: auditName(access.user),

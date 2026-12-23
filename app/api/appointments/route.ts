@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
 
   if (!isValidAppointmentDateTime(preferredDate, preferredTime)) {
     return NextResponse.json(
-      { error: "Choose today or a later date, and a future time for today." },
+      { error: "Choose today or a later date, and a future time if selecting a time for today." },
       { status: 400, headers: NO_STORE },
     );
   }

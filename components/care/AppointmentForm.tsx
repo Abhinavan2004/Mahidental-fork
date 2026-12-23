@@ -25,7 +25,7 @@ export function AppointmentForm() {
     setBusy(true);
 
     if (!isValidAppointmentDateTime(preferredDate, preferredTime)) {
-      setError("Choose today or a later date, and a future time for today.");
+      setError("Choose today or a later date, and a future time if selecting a time for today.");
       setBusy(false);
       return;
     }
@@ -123,10 +123,9 @@ export function AppointmentForm() {
         />
       </label>
       <label>
-        Preferred time *
+        Preferred time (optional)
         <input
           type="time"
-          required
           min={
             preferredDate === clinicNow.date ? clinicNow.minTime : undefined
           }

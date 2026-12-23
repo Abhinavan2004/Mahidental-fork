@@ -151,7 +151,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
                 >
                   <div className="hero-logo-medallion">
                     <img
-                      src="/mahi-hero-logo.webp"
+                      src="/mahi-hero-logo.webp?v=2"
                       alt="Mahi Dental Care"
                       fetchPriority="high"
                     />

@@ -2,9 +2,13 @@ import type { DecodedIdToken } from "firebase-admin/auth";
 
 export const VISIT_STATUSES = [
   "Waiting",
-  "In Consultation",
   "Completed",
   "Cancelled",
+] as const;
+
+export const LEGACY_VISIT_STATUSES = [
+  ...VISIT_STATUSES,
+  "In Consultation",
 ] as const;
 
 export const FOLLOW_UP_STATUSES = [

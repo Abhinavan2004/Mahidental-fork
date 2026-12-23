@@ -141,14 +141,14 @@ a {
   color: #fff;
 }
 .brand img {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   object-fit: cover;
   background: #ffffff;
   border: 2px solid rgba(167, 139, 250, 0.65);
   box-shadow: 0 0 16px rgba(129, 140, 248, 0.4);
-  padding: 2px;
+  padding: 0;
 }
 .brand span {
   font-size: 19px;
@@ -2653,8 +2653,8 @@ fieldset {
     gap: 7px;
   }
   .brand img {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
   .brand span {
     font-size: 15px;
@@ -2763,7 +2763,7 @@ fieldset {
 }
 .hero-logo-medallion {
   position: relative;
-  width: clamp(148px, 42%, 216px);
+  width: clamp(176px, 50%, 268px);
   aspect-ratio: 1;
   border-radius: 50%;
   overflow: hidden;
@@ -2796,29 +2796,29 @@ fieldset {
   animation: hero-icon-float 4.8s ease-in-out infinite;
 }
 .hero-orbit-icon.hi-1 {
-  top: 17%;
-  left: 20%;
+  top: 12%;
+  left: 16%;
   color: #8ce0cf;
   animation-delay: 0s;
 }
 .hero-orbit-icon.hi-2 {
-  top: 16%;
-  right: 19%;
+  top: 12%;
+  right: 16%;
   animation-delay: -1.1s;
 }
 .hero-orbit-icon.hi-3 {
-  top: 48%;
-  left: 11%;
+  top: 47%;
+  left: 9%;
   animation-delay: -2.2s;
 }
 .hero-orbit-icon.hi-4 {
-  top: 48%;
-  right: 11%;
+  top: 47%;
+  right: 9%;
   color: #8ce0cf;
   animation-delay: -3.1s;
 }
 .hero-orbit-icon.hi-5 {
-  bottom: 14%;
+  bottom: 6%;
   left: 50%;
   transform: translateX(-50%);
   animation-delay: -1.6s;
@@ -3521,5 +3521,59 @@ fieldset {
   }
   .admin-requests-list {
     overflow: visible;
+  }
+}
+
+.receipt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.receipt-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 16px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  padding: 24px;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print-area,
+  .receipt-print-area * {
+    visibility: visible;
+  }
+  .receipt-backdrop {
+    position: static;
+    background: #ffffff;
+    padding: 0;
+  }
+  .receipt-modal {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    padding: 16px;
+  }
+  .receipt-no-print {
+    display: none !important;
   }
 }
