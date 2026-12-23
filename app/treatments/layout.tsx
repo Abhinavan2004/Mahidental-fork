@@ -58,6 +58,15 @@ const treatmentsSchema = {
   })),
 };
 
+const treatmentsBreadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+    { "@type": "ListItem", position: 2, name: "Treatments", item: `${siteUrl}/treatments` },
+  ],
+};
+
 export default function TreatmentsLayout({
   children,
 }: {
@@ -68,6 +77,10 @@ export default function TreatmentsLayout({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(treatmentsSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(treatmentsBreadcrumb) }}
       />
       {children}
     </>
