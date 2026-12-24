@@ -285,7 +285,7 @@ export async function POST(req: NextRequest) {
       });
 
       const nextNumber = Number(sequence.get("lastNumber") || 100) + 1;
-      const visitCode = nextReadableRecordId("visits", nextNumber);
+      const visitCode = `V${String(nextNumber).padStart(4, "0")}`;
       const paymentMethod = paymentMethodRaw as PaymentMethod;
       const resolvedTreatment = treatment === "Other" ? otherTreatment : treatment;
       const visit = {
@@ -332,7 +332,7 @@ export async function POST(req: NextRequest) {
 
       if (hasNewPayment) {
         const nextPaymentNumber = Number(paymentCounterSnap?.get("lastNumber") || 100) + 1;
-        const receiptNumber = `MDC-R${nextPaymentNumber}`;
+        const receiptNumber = `R${String(nextPaymentNumber).padStart(4, "0")}`;
         const paymentRef = db.collection("payments").doc();
         const paymentDoc = {
           receiptNumber,

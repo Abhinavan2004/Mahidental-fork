@@ -2150,7 +2150,7 @@ export function PatientsPanel({
                       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
                         <thead>
                           <tr style={{ backgroundColor: "#0f172a", color: "#ffffff", fontSize: "12px", fontWeight: 700 }}>
-                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt #</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt ID</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Date</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Visit ID</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Treatment</th>
