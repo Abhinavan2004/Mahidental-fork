@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   Eye,
@@ -106,6 +106,7 @@ type AdminNotice = {
 
 export default function AdminPage() {
   const pathname = usePathname();
+  const router = useRouter();
   const isStaffRoute = pathname?.startsWith("/staff");
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
@@ -221,6 +222,14 @@ export default function AdminPage() {
       }
       const session = await sessionRes.json();
       const staffRole = session.role as ClinicRole;
+      if (staffRole === "receptionist" && !isStaffRoute) {
+        router.replace("/staff");
+        return;
+      }
+      if (staffRole === "admin" && isStaffRoute) {
+        router.replace("/admin");
+        return;
+      }
       setRole(staffRole);
       if (staffRole === "receptionist" && !preserveTab) setTab("Appointments");
 

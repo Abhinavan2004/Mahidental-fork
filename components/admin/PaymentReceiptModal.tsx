@@ -307,7 +307,7 @@ export function PaymentReceiptModal({
               cursor: "pointer",
             }}
           >
-            <X size={15} /> Close
+            Close
           </button>
         </div>
       </div>

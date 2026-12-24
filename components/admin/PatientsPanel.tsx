@@ -1876,19 +1876,16 @@ export function PatientsPanel({
                         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
                           <thead>
                             <tr style={{ backgroundColor: "#5b46d9", color: "#ffffff", fontSize: "12px", fontWeight: 700 }}>
-                              <th style={{ padding: "8px 10px", border: "1px solid #4c38c2", width: "52px", textAlign: "center" }}>S.No</th>
+                              <th style={{ padding: "8px 10px", border: "1px solid #4c38c2", width: "74px", textAlign: "center" }}>Visit ID</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Date</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Type</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Treatment</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Note</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Visit Status</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Follow-up</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Prev. Due</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Visit Bill</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Total Payable</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Bill</th>
                               <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Paid</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Unpaid</th>
-                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2" }}>Payment</th>
+                              <th style={{ padding: "8px 12px", border: "1px solid #4c38c2", textAlign: "right" }}>Due</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1927,8 +1924,8 @@ export function PatientsPanel({
                                     : { bg: "#fee2e2", fg: "#991b1b" };
                               return (
                                 <tr key={v.id} style={{ backgroundColor: "#ffffff" }}>
-                                  <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#64748b", fontWeight: 600 }}>
-                                    {idx + 1}
+                                  <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#5b46d9", fontWeight: 700, whiteSpace: "nowrap" }}>
+                                    {v.visitCode || `V${String(idx + 1).padStart(4, "0")}`}
                                   </td>
                                   <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
                                     {new Date(v.visitDate).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
@@ -1986,43 +1983,27 @@ export function PatientsPanel({
                                       </div>
                                     )}
                                   </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", color: billing.previousOutstanding > 0 ? "#b45309" : "#64748b" }}>
-                                    {hasBilling ? formatInr(billing.previousOutstanding) : "—"}
-                                  </td>
                                   <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
                                     {hasBilling ? formatInr(billing.billAmount) : "—"}
-                                  </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 }}>
-                                    {hasBilling ? formatInr(billing.totalPayable) : "—"}
                                   </td>
                                   <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", color: "#166534" }}>
                                     {hasBilling ? formatInr(billing.paidAmount) : "—"}
                                   </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap", fontWeight: 700, color: billing.balanceAmount > 0 ? "#92400e" : "#166534" }}>
-                                    {hasBilling ? formatInr(billing.balanceAmount) : "—"}
-                                  </td>
-                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
+                                  <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", whiteSpace: "nowrap" }}>
                                     {hasBilling ? (
-                                      <div style={{ display: "grid", gap: "2px", justifyItems: "start" }}>
-                                        <span
-                                          style={{
-                                            display: "inline-block",
-                                            padding: "2px 8px",
-                                            borderRadius: "9999px",
-                                            fontSize: "11px",
-                                            fontWeight: 700,
-                                            backgroundColor: payStatusColors.bg,
-                                            color: payStatusColors.fg,
-                                          }}
-                                        >
-                                          {billing.paymentStatus}
-                                        </span>
-                                        {v.lastPaymentMethod && (
-                                          <small style={{ fontSize: "11px", color: "#64748b" }}>
-                                            {v.lastPaymentMethod}
-                                          </small>
-                                        )}
-                                      </div>
+                                      <span
+                                        style={{
+                                          display: "inline-block",
+                                          padding: "2px 8px",
+                                          borderRadius: "9999px",
+                                          fontSize: "12px",
+                                          fontWeight: 700,
+                                          backgroundColor: billing.balanceAmount > 0 ? "#fef3c7" : "#dcfce7",
+                                          color: billing.balanceAmount > 0 ? "#92400e" : "#166534",
+                                        }}
+                                      >
+                                        {billing.balanceAmount > 0 ? formatInr(billing.balanceAmount) : "Paid"}
+                                      </span>
                                     ) : (
                                       "—"
                                     )}
@@ -2043,7 +2024,7 @@ export function PatientsPanel({
                               return (
                                 <tr style={{ backgroundColor: "#f8fafc", fontWeight: 700, color: "#0f172a" }}>
                                   <td
-                                    colSpan={8}
+                                    colSpan={7}
                                     style={{
                                       padding: "10px 12px",
                                       border: "1px solid #cbd5e1",
@@ -2061,17 +2042,6 @@ export function PatientsPanel({
                                     }}
                                   >
                                     {formatInr(totalBill)}
-                                  </td>
-                                  <td
-                                    style={{
-                                      padding: "10px 12px",
-                                      border: "1px solid #cbd5e1",
-                                      textAlign: "right",
-                                      whiteSpace: "nowrap",
-                                      color: "#64748b",
-                                    }}
-                                  >
-                                    —
                                   </td>
                                   <td
                                     style={{
@@ -2105,15 +2075,6 @@ export function PatientsPanel({
                                     >
                                       {totalDue > 0 ? formatInr(totalDue) : "Paid"}
                                     </span>
-                                  </td>
-                                  <td
-                                    style={{
-                                      padding: "10px 12px",
-                                      border: "1px solid #cbd5e1",
-                                      whiteSpace: "nowrap",
-                                    }}
-                                  >
-                                    {totalDue > 0 ? (totalPaid > 0 ? "Partially Paid" : "Unpaid") : totalBill > 0 ? "Paid" : "—"}
                                   </td>
                                 </tr>
                               );
@@ -2153,11 +2114,9 @@ export function PatientsPanel({
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt ID</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Date</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Visit ID</th>
-                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Treatment</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Method</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155", textAlign: "right" }}>Amount Paid</th>
-                            <th style={{ padding: "8px 12px", border: "1px solid #334155", textAlign: "right" }}>Unpaid After</th>
-                            <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Recorded By</th>
+                            <th style={{ padding: "8px 12px", border: "1px solid #334155", textAlign: "right" }}>Balance</th>
                             <th style={{ padding: "8px 12px", border: "1px solid #334155" }}>Receipt</th>
                           </tr>
                         </thead>
@@ -2175,9 +2134,6 @@ export function PatientsPanel({
                               <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", whiteSpace: "nowrap" }}>
                                 {p.visitCode || p.visitId}
                               </td>
-                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1" }}>
-                                {p.treatment}
-                              </td>
                               <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600 }}>
                                 {p.paymentMethod}
                               </td>
@@ -2186,9 +2142,6 @@ export function PatientsPanel({
                               </td>
                               <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", textAlign: "right", fontWeight: 600, color: p.remainingUnpaid > 0 ? "#92400e" : "#166534", whiteSpace: "nowrap" }}>
                                 {formatInr(p.remainingUnpaid)}
-                              </td>
-                              <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#475569" }}>
-                                {p.recordedBy?.name || p.recordedBy?.email || "—"}
                               </td>
                               <td style={{ padding: "6px 10px", border: "1px solid #cbd5e1" }}>
                                 <button
