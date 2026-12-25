@@ -103,6 +103,7 @@ export function PaymentReceiptModal({
                 color: "#4c38c2",
                 fontWeight: 700,
                 fontSize: "12px",
+                whiteSpace: "nowrap",
               }}
             >
               PAYMENT RECEIPT

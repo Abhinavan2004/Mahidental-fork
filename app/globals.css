@@ -3593,3 +3593,14 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+  .receipt-modal {
+    padding: 16px;
+    border-radius: 12px;
+  }
+}
