@@ -1095,7 +1095,7 @@ export default function AdminPage() {
                         fontWeight: 700,
                       }}
                     >
-                      <th style={{ padding: "9px 10px", border: "1px solid #4c38c2", width: "52px", textAlign: "center" }}>S.No</th>
+                      <th style={{ padding: "9px 10px", border: "1px solid #4c38c2", width: "110px", textAlign: "center" }}>Appointment ID</th>
                       <th style={{ padding: "9px 12px", border: "1px solid #4c38c2" }}>Patient Name</th>
                       <th style={{ padding: "9px 12px", border: "1px solid #4c38c2" }}>WhatsApp</th>
                       <th style={{ padding: "9px 12px", border: "1px solid #4c38c2" }}>Service</th>
@@ -1112,16 +1112,11 @@ export default function AdminPage() {
                         key={a.id}
                         style={{ backgroundColor: "#ffffff" }}
                       >
-                        <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#64748b", fontWeight: 600 }}>
-                          {idx + 1}
+                        <td style={{ padding: "8px 10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#5b46d9", fontWeight: 700, whiteSpace: "nowrap" }}>
+                          {a.appointmentCode || `A${String(idx + 1).padStart(4, "0")}`}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", fontWeight: 600, color: "#0f172a" }}>
-                          <div>{a.patientName}</div>
-                          {a.appointmentCode && (
-                            <small style={{ display: "block", marginTop: "3px", color: "#64748b", fontWeight: 500 }}>
-                              Appointment ID {a.appointmentCode}
-                            </small>
-                          )}
+                          {a.patientName}
                         </td>
                         <td style={{ padding: "8px 12px", border: "1px solid #cbd5e1", color: "#334155" }}>
                           {a.whatsappNumber}
