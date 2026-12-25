@@ -227,7 +227,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
           updates.lastPaymentMethod = paymentMethod;
           updates.lastPaymentAt = nowIso;
 
-          const nextPaymentNumber = Number(paymentCounterSnap?.get("lastNumber") || 100) + 1;
+          const nextPaymentNumber = Number(paymentCounterSnap?.get("lastNumber") || 0) + 1;
           const receiptNumber = `R${String(nextPaymentNumber).padStart(4, "0")}`;
           const paymentRef = db.collection("payments").doc();
           const paymentDoc = {

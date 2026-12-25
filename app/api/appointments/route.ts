@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     const counter = readableRecordCounter(db, "appointments");
     const appointmentCode = await db.runTransaction(async (transaction) => {
       const state = await transaction.get(counter);
-      const nextNumber = Number(state.get("lastNumber") || 100) + 1;
+      const nextNumber = Number(state.get("lastNumber") || 0) + 1;
       const code = `A${String(nextNumber).padStart(4, "0")}`;
       transaction.set(counter, { lastNumber: nextNumber }, { merge: true });
       transaction.create(appointmentRef, {
