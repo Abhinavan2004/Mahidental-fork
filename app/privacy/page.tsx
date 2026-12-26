@@ -16,26 +16,26 @@ export default function PrivacyPage() {
         maxWidth: "760px",
         margin: "0 auto",
         padding: "110px 20px 64px",
-        color: "#e2e8f0",
+        color: "#334155",
         lineHeight: 1.7,
       }}
     >
       <Link
         href="/"
-        style={{ color: "#a5b4fc", fontSize: "14px", textDecoration: "none" }}
+        style={{ color: "#4f46e5", fontSize: "14px", fontWeight: 600, textDecoration: "none" }}
       >
         ← Back to Home
       </Link>
-      <h1 style={{ fontSize: "30px", margin: "16px 0 12px", color: "#ffffff" }}>
+      <h1 style={{ fontSize: "30px", margin: "16px 0 12px", color: "#0f172a" }}>
         Privacy Policy &amp; Medical Disclaimer
       </h1>
-      <p style={{ color: "#94a3b8", fontSize: "14px", marginBottom: "24px" }}>
+      <p style={{ color: "#64748b", fontSize: "14px", marginBottom: "24px" }}>
         {CLINIC_INFO.name} · {CLINIC_INFO.address}
       </p>
 
       <section style={{ display: "grid", gap: "16px", fontSize: "15px" }}>
         <div>
-          <h2 style={{ fontSize: "18px", color: "#ffffff", marginBottom: "6px" }}>
+          <h2 style={{ fontSize: "18px", color: "#0f172a", marginBottom: "6px" }}>
             1. Information We Collect
           </h2>
           <p>
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 style={{ fontSize: "18px", color: "#ffffff", marginBottom: "6px" }}>
+          <h2 style={{ fontSize: "18px", color: "#0f172a", marginBottom: "6px" }}>
             2. How We Use Your Information
           </h2>
           <p>
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 style={{ fontSize: "18px", color: "#ffffff", marginBottom: "6px" }}>
+          <h2 style={{ fontSize: "18px", color: "#0f172a", marginBottom: "6px" }}>
             3. Medical Disclaimer
           </h2>
           <p>
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 style={{ fontSize: "18px", color: "#ffffff", marginBottom: "6px" }}>
+          <h2 style={{ fontSize: "18px", color: "#0f172a", marginBottom: "6px" }}>
             4. Contact Us
           </h2>
           <p>
