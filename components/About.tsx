@@ -308,17 +308,29 @@ export default function About() {
             Dental Care on Google Maps.
           </p>
         </div>
-        <div className="about-review-card" style={{ maxWidth: "560px" }}>
-          <div className="about-rating-placeholder">
-            {Array.from({ length: 5 }, (_, index) => (
-              <Star key={index} size={16} aria-hidden="true" />
-            ))}
-            <span>Verified on Google Maps</span>
-          </div>
-          <p>
-            View our latest patient ratings and reviews directly on our Google
-            Business Profile.
-          </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px" }}>
+          {[
+            {
+              quote: "I had root canal treatment, good experience. Thank you doctor, painless treatment.",
+              source: "Google Review · 5 ★",
+            },
+            {
+              quote: "Good doctor, ambiance is good.",
+              source: "Google Review · 5 ★",
+            },
+          ].map((review) => (
+            <div key={review.quote} className="about-review-card">
+              <div className="about-rating-placeholder">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star key={index} size={16} aria-hidden="true" />
+                ))}
+                <span>{review.source}</span>
+              </div>
+              <p>&ldquo;{review.quote}&rdquo;</p>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: "14px" }}>
           <a
             href={CLINIC_INFO.mapUrl}
             target="_blank"
