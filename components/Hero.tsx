@@ -87,14 +87,24 @@ export default function Hero({ go }: { go: (id: string) => void }) {
             <h1>
               Your Smile.
               <br />
-              <span>Our Precision.</span>
+              <span style={{ color: "#f97316", background: "none", WebkitTextFillColor: "#f97316" }}>
+                Our Precision.
+              </span>
             </h1>
             <p>
               Explore the anatomy of your smile and experience modern dental
               care in immersive 3D.
             </p>
             <div className="hero-actions">
-              <button className="btn primary" onClick={() => go("explorer")}>
+              <button
+                className="btn primary"
+                onClick={() => go("explorer")}
+                style={{
+                  background: "#ea580c",
+                  color: "#ffffff",
+                  borderColor: "#ea580c",
+                }}
+              >
                 <ScanLine size={19} />
                 Explore Your Teeth
               </button>

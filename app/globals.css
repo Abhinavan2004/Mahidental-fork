@@ -182,7 +182,7 @@ a {
 }
 .nav nav a:hover,
 .nav nav a.selected {
-  color: #fff;
+  color: #fdba74;
 }
 .nav nav a.selected:after {
   content: "";
@@ -192,7 +192,7 @@ a {
   bottom: 15px;
   left: 50%;
   transform: translateX(-50%);
-  background: #aba0f2;
+  background: #f97316;
   border-radius: 2px;
 }
 .nav-right {

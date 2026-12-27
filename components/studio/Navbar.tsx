@@ -95,25 +95,68 @@ export function Navbar({
         <div className="nav-right">
           <button
             type="button"
-            className="btn book"
             onClick={() => {
               document
                 .querySelector<HTMLButtonElement>(".assistant-logo-launch")
                 ?.click();
             }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 14px",
+              borderRadius: "10px",
+              border: "1px solid rgba(249, 115, 22, 0.55)",
+              background: "rgba(249, 115, 22, 0.08)",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
           >
-            <Bot size={16} aria-hidden="true" />
+            <Bot size={16} aria-hidden="true" color="#fdba74" />
             Ask MAHI AI
           </button>
           <a
-            className="btn book"
             href={buildTelUrl(CLINIC_INFO.phones[0])}
             aria-label={`Call ${CLINIC_INFO.phones[0]}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 14px",
+              borderRadius: "10px",
+              border: "1px solid rgba(255, 255, 255, 0.14)",
+              background: "rgba(255, 255, 255, 0.06)",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+            }}
           >
             <Phone size={16} />
             Call
           </a>
-          <button className="btn book" onClick={() => handleAction("book")}>
+          <button
+            type="button"
+            onClick={() => handleAction("book")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 16px",
+              borderRadius: "10px",
+              border: "none",
+              background: "#ea580c",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 700,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
             <CalendarDays size={16} />
             Book Appointment
           </button>
