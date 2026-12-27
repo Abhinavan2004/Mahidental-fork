@@ -171,7 +171,6 @@ export default function Studio() {
             {[
               [
                 Box,
-                CalendarDays,
                 "3D dental atlas",
                 "Explore all 32 teeth, open the jaw, and inspect the anatomy.",
                 "explorer",
@@ -320,12 +319,12 @@ export default function Studio() {
                 style={{
                   margin: "4px 0 8px",
                   padding: "12px 16px",
-                  borderLeft: "3px solid #4c38c2",
+                  borderLeft: "3px solid #ea580c",
                   borderRadius: "0 12px 12px 0",
-                  background: "#eef2ff",
+                  background: "#fff7ed",
                   fontSize: "15.5px",
                   lineHeight: 1.6,
-                  color: "#312e81",
+                  color: "#7c2d12",
                   fontWeight: 500,
                 }}
               >
@@ -342,7 +341,7 @@ export default function Studio() {
                     padding: "10px 16px",
                     borderRadius: "10px",
                     border: "none",
-                    background: "#4c38c2",
+                    background: "#c2410c",
                     color: "#ffffff",
                     fontSize: "14px",
                     fontWeight: 600,
@@ -360,9 +359,9 @@ export default function Studio() {
                     gap: "6px",
                     padding: "10px 16px",
                     borderRadius: "10px",
-                    border: "1px solid #e2e8f0",
-                    background: "#eef2ff",
-                    color: "#4c38c2",
+                    border: "1px solid #fed7aa",
+                    background: "#fff7ed",
+                    color: "#c2410c",
                     fontSize: "14px",
                     fontWeight: 600,
                     textDecoration: "none",

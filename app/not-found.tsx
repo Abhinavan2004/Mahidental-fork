@@ -41,7 +41,7 @@ export default function NotFound() {
             fontSize: "40px",
             fontWeight: 800,
             lineHeight: 1,
-            color: "#4c38c2",
+            color: "#c2410c",
             marginBottom: "8px",
           }}
         >
@@ -71,7 +71,7 @@ export default function NotFound() {
             style={{
               padding: "10px 22px",
               borderRadius: "9999px",
-              background: "linear-gradient(135deg, #6d28d9 0%, #4c38c2 100%)",
+              background: "linear-gradient(135deg, #ea580c 0%, #c2410c 100%)",
               color: "#ffffff",
               fontSize: "14px",
               fontWeight: 700,
@@ -85,7 +85,7 @@ export default function NotFound() {
             style={{
               fontSize: "14px",
               fontWeight: 600,
-              color: "#4c38c2",
+              color: "#c2410c",
               textDecoration: "none",
             }}
           >

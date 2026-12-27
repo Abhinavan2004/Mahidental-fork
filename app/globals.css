@@ -3642,3 +3642,17 @@ input[type="number"] {
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobile-first overflow guard & clean navbar on small screens */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .nav-right > a,
+  .nav-right > button:not(.nav-menu) {
+    display: none !important;
+  }
+}

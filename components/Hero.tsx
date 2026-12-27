@@ -100,9 +100,9 @@ export default function Hero({ go }: { go: (id: string) => void }) {
                 className="btn primary"
                 onClick={() => go("explorer")}
                 style={{
-                  background: "#ea580c",
+                  background: "#c2410c",
                   color: "#ffffff",
-                  borderColor: "#ea580c",
+                  borderColor: "#c2410c",
                 }}
               >
                 <ScanLine size={19} />

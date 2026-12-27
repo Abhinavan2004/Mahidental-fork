@@ -154,7 +154,7 @@ export default function About() {
                 width: "fit-content",
                 padding: "4px 12px",
                 borderRadius: "9999px",
-                background: "#eef2ff",
+                background: "#fff7ed",
                 color: "#4f46e5",
                 fontSize: "11px",
                 fontWeight: 700,
@@ -526,8 +526,8 @@ export default function About() {
                 gap: "6px",
                 padding: "9px 16px",
                 borderRadius: "10px",
-                border: "1px solid #4c38c2",
-                background: "#4c38c2",
+                border: "1px solid #c2410c",
+                background: "#c2410c",
                 color: "#ffffff",
                 fontSize: "13px",
                 fontWeight: 600,
@@ -686,8 +686,19 @@ export default function About() {
             href={CLINIC_INFO.mapUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn book"
-            style={{ width: "fit-content" }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "10px 18px",
+              borderRadius: "10px",
+              border: "1px solid #fed7aa",
+              background: "#fff7ed",
+              color: "#c2410c",
+              fontSize: "14px",
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
           >
             Read All Reviews on Google ↗
           </a>

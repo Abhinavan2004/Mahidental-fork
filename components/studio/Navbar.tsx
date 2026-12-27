@@ -16,7 +16,7 @@ export function Logo() {
     <div className="brand">
       <img src="/mahi-ai-orbit.webp?v=2" alt="Mahi Dental Care" />
       <span>
-        <span style={{ color: "#fdba74" }}>MAHIDENTAL</span>{" "}
+        <span style={{ color: "#c2410c" }}>MAHIDENTAL</span>{" "}
         <b style={{ color: "#ffffff" }}>CARE</b>
       </span>
     </div>
@@ -149,7 +149,7 @@ export function Navbar({
               padding: "8px 16px",
               borderRadius: "10px",
               border: "none",
-              background: "#ea580c",
+              background: "#c2410c",
               color: "#ffffff",
               fontSize: "13px",
               fontWeight: 700,
