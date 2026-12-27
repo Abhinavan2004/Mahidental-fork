@@ -3604,3 +3604,41 @@ input[type="number"] {
     border-radius: 12px;
   }
 }
+
+@keyframes reviews-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.reviews-marquee-wrap {
+  overflow: hidden;
+  width: 100%;
+}
+
+.reviews-marquee-track {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  animation: reviews-marquee 38s linear infinite;
+}
+
+.reviews-marquee-wrap:hover .reviews-marquee-track {
+  animation-play-state: paused;
+}
+
+.about-overview-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 768px) {
+  .about-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
