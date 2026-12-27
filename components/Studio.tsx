@@ -7,6 +7,7 @@ import {
   AudioLines,
   BookOpen,
   Box,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   CirclePlay,
@@ -35,7 +36,7 @@ const Atlas = dynamic(() => import("./Atlas"), { ssr: false });
 const Theatre = dynamic(() => import("./Theatre"), { ssr: false });
 const About = dynamic(() => import("./About"));
 const Smile = dynamic(() => import("./Smile"));
-const Assistant = dynamic(() => import("./Assistant"));
+const Assistant = dynamic(() => import("./Assistant"), { ssr: false });
 import { AppointmentForm } from "./care/AppointmentForm";
 const featured = [
   { id: "dentures", image: "/art/dentures.webp", label: "Dentures" },
@@ -170,6 +171,7 @@ export default function Studio() {
             {[
               [
                 Box,
+                CalendarDays,
                 "3D dental atlas",
                 "Explore all 32 teeth, open the jaw, and inspect the anatomy.",
                 "explorer",
@@ -257,9 +259,26 @@ export default function Studio() {
         className="doctor-spotlight"
         aria-labelledby="doctor-spotlight-title"
       >
-        <div className="wrap doctor-spotlight-inner">
-          <div className="doctor-spotlight-profile">
-            <div className="doctor-spotlight-portrait">
+        <div className="wrap">
+          <div
+            style={{
+              maxWidth: "820px",
+              margin: "0 auto",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "28px",
+              alignItems: "center",
+              padding: "clamp(16px, 2.5vw, 24px)",
+              borderRadius: "20px",
+              border: "1px solid #e2dfed",
+              background: "#ffffff",
+              boxShadow: "0 18px 45px rgba(51, 48, 75, 0.06)",
+            }}
+          >
+            <div
+              className="doctor-spotlight-portrait"
+              style={{ flex: "0 0 240px", width: "100%", maxWidth: "240px", borderRadius: "16px", margin: "0 auto" }}
+            >
               {doctorPhotoUrl ? (
                 <img src={doctorPhotoUrl} alt={CLINIC_INFO.doctor.name} />
               ) : (
@@ -281,20 +300,79 @@ export default function Studio() {
                 </div>
               )}
             </div>
-            <div className="doctor-spotlight-details">
-              <span className="doctor-spotlight-label">MEET YOUR DOCTOR</span>
-              <h2 id="doctor-spotlight-title">{CLINIC_INFO.doctor.name}</h2>
-              <p>BDS, RIMS · {CLINIC_INFO.doctor.designation}</p>
+            <div style={{ flex: "1 1 320px", display: "grid", gap: "12px", textAlign: "left" }}>
+              <span className="doctor-spotlight-label">MEET THE DOCTOR</span>
+              <h2
+                id="doctor-spotlight-title"
+                style={{
+                  margin: 0,
+                  fontSize: "clamp(24px, 3vw, 32px)",
+                  fontWeight: 800,
+                  color: "#0f172a",
+                }}
+              >
+                {CLINIC_INFO.doctor.name}
+              </h2>
+              <p style={{ margin: 0, fontSize: "15px", color: "#64748b", fontWeight: 500 }}>
+                BDS, RIMS · {CLINIC_INFO.doctor.designation}
+              </p>
+              <p
+                style={{
+                  margin: "4px 0 8px",
+                  padding: "12px 16px",
+                  borderLeft: "3px solid #4c38c2",
+                  borderRadius: "0 12px 12px 0",
+                  background: "#eef2ff",
+                  fontSize: "15.5px",
+                  lineHeight: 1.6,
+                  color: "#312e81",
+                  fontWeight: 500,
+                }}
+              >
+                “{doctorBio}”
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px" }}>
+                <button
+                  type="button"
+                  onClick={() => go("book")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "10px 16px",
+                    borderRadius: "10px",
+                    border: "none",
+                    background: "#4c38c2",
+                    color: "#ffffff",
+                    fontSize: "14px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <CalendarDays size={16} aria-hidden="true" />
+                  Book Consultation
+                </button>
+                <a
+                  href="/about"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "10px 16px",
+                    borderRadius: "10px",
+                    border: "1px solid #e2e8f0",
+                    background: "#eef2ff",
+                    color: "#4c38c2",
+                    fontSize: "14px",
+                    fontWeight: 600,
+                    textDecoration: "none",
+                  }}
+                >
+                  More About Dr. Mahendra →
+                </a>
+              </div>
             </div>
           </div>
-          <blockquote className="doctor-spotlight-quote">
-            <Quote size={30} aria-hidden="true" />
-            <span className="doctor-spotlight-label">A NOTE FROM THE DOCTOR</span>
-            <p>
-              “{doctorBio}”
-            </p>
-            <cite>{CLINIC_INFO.doctor.name}</cite>
-          </blockquote>
         </div>
       </section>
       <Footer go={go} />

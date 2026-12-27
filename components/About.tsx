@@ -326,7 +326,7 @@ export default function About() {
           )}
           <div className="about-gallery-caption">
             <div>
-              <h4>{formatGalleryTitle(activeImage, activeIndex)}</h4>
+              <h4>{formatGalleryTitle(activeImage, activeSlide)}</h4>
               <p>
                 {activeImage?.category ||
                   (galleryError
@@ -490,26 +490,53 @@ export default function About() {
               Dental Care in Pileru.
             </p>
           </div>
-          <a
-            href={CLINIC_INFO.mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <div
             style={{
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
-              gap: "6px",
-              padding: "9px 16px",
-              borderRadius: "10px",
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              color: "#0f172a",
-              fontSize: "13px",
-              fontWeight: 600,
-              textDecoration: "none",
+              gap: "10px",
+              flexWrap: "wrap",
             }}
           >
-            Write a Review ★
-          </a>
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "9px 14px",
+                borderRadius: "10px",
+                border: "1px solid #e2e8f0",
+                background: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 700,
+                color: "#0f172a",
+              }}
+            >
+              <span>4.8</span>
+              <span style={{ color: "#f59e0b", letterSpacing: "1px" }}>★★★★★</span>
+              <span style={{ color: "#64748b", fontWeight: 500 }}>(37 Reviews)</span>
+            </div>
+            <a
+              href={CLINIC_INFO.mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "9px 16px",
+                borderRadius: "10px",
+                border: "1px solid #4c38c2",
+                background: "#4c38c2",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Write a Review ★
+            </a>
+          </div>
         </div>
         <div className="reviews-marquee-wrap">
           <div className="reviews-marquee-track">
@@ -654,7 +681,7 @@ export default function About() {
             )}
           </div>
         </div>
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "6px" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "8px" }}>
           <a
             href={CLINIC_INFO.mapUrl}
             target="_blank"
@@ -662,26 +689,7 @@ export default function About() {
             className="btn book"
             style={{ width: "fit-content" }}
           >
-            Read All Reviews on Google
-          </a>
-          <a
-            href={CLINIC_INFO.mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "10px 18px",
-              borderRadius: "10px",
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              color: "#0f172a",
-              fontSize: "14px",
-              fontWeight: 600,
-              textDecoration: "none",
-            }}
-          >
-            Write a Google Review
+            Read All Reviews on Google ↗
           </a>
         </div>
       </section>

@@ -9,7 +9,7 @@ export default function NotFound() {
         alignItems: "center",
         justifyContent: "center",
         padding: "24px",
-        background: "linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%)",
+        background: "#f8fafc",
         fontFamily: "system-ui, -apple-system, sans-serif",
       }}
     >
@@ -71,7 +71,7 @@ export default function NotFound() {
             style={{
               padding: "10px 22px",
               borderRadius: "9999px",
-              background: "#4c38c2",
+              background: "linear-gradient(135deg, #6d28d9 0%, #4c38c2 100%)",
               color: "#ffffff",
               fontSize: "14px",
               fontWeight: 700,
