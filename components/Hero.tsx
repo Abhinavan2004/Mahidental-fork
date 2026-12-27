@@ -100,7 +100,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
                 className="btn primary"
                 onClick={() => go("explorer")}
                 style={{
-                  background: "#c2410c",
+                  background: "linear-gradient(135deg, #c2410c 0%, #9a3412 100%)",
                   color: "#ffffff",
                   borderColor: "#c2410c",
                 }}

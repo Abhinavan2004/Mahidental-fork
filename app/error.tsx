@@ -78,7 +78,7 @@ export default function ErrorPage({
               padding: "10px 22px",
               borderRadius: "9999px",
               border: "none",
-              background: "linear-gradient(135deg, #ea580c 0%, #c2410c 100%)",
+              background: "linear-gradient(135deg, #c2410c 0%, #9a3412 100%)",
               color: "#ffffff",
               fontSize: "14px",
               fontWeight: 700,

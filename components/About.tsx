@@ -527,7 +527,7 @@ export default function About() {
                 padding: "9px 16px",
                 borderRadius: "10px",
                 border: "1px solid #c2410c",
-                background: "#c2410c",
+                background: "linear-gradient(135deg, #c2410c 0%, #9a3412 100%)",
                 color: "#ffffff",
                 fontSize: "13px",
                 fontWeight: 600,

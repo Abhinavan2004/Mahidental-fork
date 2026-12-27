@@ -319,12 +319,12 @@ export default function Studio() {
                 style={{
                   margin: "4px 0 8px",
                   padding: "12px 16px",
-                  borderLeft: "3px solid #ea580c",
+                  borderLeft: "3px solid #4c38c2",
                   borderRadius: "0 12px 12px 0",
-                  background: "#fff7ed",
+                  background: "#eef2ff",
                   fontSize: "15.5px",
                   lineHeight: 1.6,
-                  color: "#7c2d12",
+                  color: "#312e81",
                   fontWeight: 500,
                 }}
               >
@@ -341,7 +341,7 @@ export default function Studio() {
                     padding: "10px 16px",
                     borderRadius: "10px",
                     border: "none",
-                    background: "#c2410c",
+                    background: "linear-gradient(135deg, #c2410c 0%, #9a3412 100%)",
                     color: "#ffffff",
                     fontSize: "14px",
                     fontWeight: 600,
