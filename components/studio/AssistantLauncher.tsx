@@ -8,7 +8,7 @@ export function AssistantLauncher({ onClick }: { onClick: () => void }) {
       aria-label="Open Ask MAHI AI"
       onClick={onClick}
     >
-      <img src="/mahi-ai-orbit.webp?v=2" alt="" />
+      <img src="/mahi-ai-orbit.webp?v=3" alt="" />
     </button>
   );
 }

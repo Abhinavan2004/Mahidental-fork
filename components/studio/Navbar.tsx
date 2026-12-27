@@ -14,7 +14,7 @@ const NAV_LINKS: [string, string][] = [
 export function Logo() {
   return (
     <div className="brand">
-      <img src="/mahi-ai-orbit.webp?v=2" alt="Mahi Dental Care" />
+      <img src="/mahi-ai-orbit.webp?v=3" alt="Mahi Dental Care" />
       <span>
         <span style={{ color: "#fb923c" }}>MAHIDENTAL</span>{" "}
         <b style={{ color: "#ffffff" }}>CARE</b>
