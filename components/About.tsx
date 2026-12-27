@@ -38,6 +38,31 @@ function isClinicGalleryImage(value: unknown): value is ClinicGalleryImage {
   );
 }
 
+const DEFAULT_CLINIC_TITLES = [
+  "Modern Dental Operatory",
+  "Digital Diagnostics & Care Suite",
+  "Sterilization & Hygiene Lab",
+  "Comfortable Patient Lounge",
+];
+
+function formatGalleryTitle(
+  image: ClinicGalleryImage | undefined,
+  index: number,
+): string {
+  if (!image) return "Hospital Spaces";
+  const raw = image.title.trim();
+  const isGeneric =
+    !raw ||
+    /^(clinic[\s_-]*)?(image|img|photo|pic|doctor(\s+image)?)[\s_-]*\d*$/i.test(
+      raw,
+    );
+  if (!isGeneric) return raw;
+  if (image.category?.toLowerCase() === "doctor") {
+    return "Dr. Jarugumalli Mahendra — Chief Implantologist";
+  }
+  return DEFAULT_CLINIC_TITLES[index % DEFAULT_CLINIC_TITLES.length];
+}
+
 const reviewPlaceholders = ["01", "02", "03"];
 
 export default function About() {
@@ -301,7 +326,7 @@ export default function About() {
           )}
           <div className="about-gallery-caption">
             <div>
-              <h4>{activeImage?.title || "Hospital spaces"}</h4>
+              <h4>{formatGalleryTitle(activeImage, activeIndex)}</h4>
               <p>
                 {activeImage?.category ||
                   (galleryError

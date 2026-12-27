@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CalendarDays, Menu, Phone, X } from "lucide-react";
+import { Bot, CalendarDays, Menu, Phone, X } from "lucide-react";
 import { CLINIC_INFO, buildTelUrl } from "@/lib/clinicInfo";
 
 const NAV_LINKS: [string, string][] = [
@@ -16,7 +16,8 @@ export function Logo() {
     <div className="brand">
       <img src="/mahi-ai-orbit.webp?v=2" alt="Mahi Dental Care" />
       <span>
-        MAHIDENTAL <b>CARE</b>
+        <span style={{ color: "#fdba74" }}>MAHIDENTAL</span>{" "}
+        <b style={{ color: "#ffffff" }}>CARE</b>
       </span>
     </div>
   );
@@ -92,8 +93,20 @@ export function Navbar({
           })}
         </nav>
         <div className="nav-right">
+          <button
+            type="button"
+            className="btn book"
+            onClick={() => {
+              document
+                .querySelector<HTMLButtonElement>(".assistant-logo-launch")
+                ?.click();
+            }}
+          >
+            <Bot size={16} aria-hidden="true" />
+            Ask MAHI AI
+          </button>
           <a
-            className="portal-link"
+            className="btn book"
             href={buildTelUrl(CLINIC_INFO.phones[0])}
             aria-label={`Call ${CLINIC_INFO.phones[0]}`}
           >
@@ -136,6 +149,19 @@ export function Navbar({
           )}
           <a href={buildTelUrl(CLINIC_INFO.phones[0])} onClick={() => menuOpen(false)}>
             Call {CLINIC_INFO.phones[0]}
+          </a>
+          <a
+            href="#ask-mahi-ai"
+            onClick={(e) => {
+              e.preventDefault();
+              menuOpen(false);
+              document
+                .querySelector<HTMLButtonElement>(".assistant-logo-launch")
+                ?.click();
+            }}
+          >
+            <Bot size={16} aria-hidden="true" style={{ marginRight: "6px" }} />
+            Ask MAHI AI
           </a>
           <a
             href="#book"

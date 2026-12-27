@@ -31,8 +31,8 @@ import { db, Entry, sections, safeUrl } from "@/lib/clinic";
 import { CLINIC_INFO } from "@/lib/clinicInfo";
 import Hero from "./Hero";
 import Dialog from "./Dialog";
-const Atlas = dynamic(() => import("./Atlas"));
-const Theatre = dynamic(() => import("./Theatre"));
+const Atlas = dynamic(() => import("./Atlas"), { ssr: false });
+const Theatre = dynamic(() => import("./Theatre"), { ssr: false });
 const About = dynamic(() => import("./About"));
 const Smile = dynamic(() => import("./Smile"));
 const Assistant = dynamic(() => import("./Assistant"));
@@ -284,10 +284,7 @@ export default function Studio() {
             <div className="doctor-spotlight-details">
               <span className="doctor-spotlight-label">MEET YOUR DOCTOR</span>
               <h2 id="doctor-spotlight-title">{CLINIC_INFO.doctor.name}</h2>
-              <p>{CLINIC_INFO.doctor.designation}</p>
-              <span className="doctor-spotlight-experience">
-                Established {establishedYear}
-              </span>
+              <p>BDS, RIMS · {CLINIC_INFO.doctor.designation}</p>
             </div>
           </div>
           <blockquote className="doctor-spotlight-quote">
@@ -366,9 +363,9 @@ export default function Studio() {
               <h3>{sections[clinicTab]}</h3>
               {clinicTab === "about" && (
                 <p>
-                  MAHIDENTAL CARE is an interactive dental studio where patients
-                  can explore anatomy, learn about procedures and prepare
-                  questions for their dentist.
+                  Mahi Dental Care in Pileru helps patients explore dental
+                  anatomy, understand treatments, and prepare questions for
+                  their dentist.
                 </p>
               )}
               {clinicTab === "faq" && (
