@@ -3651,14 +3651,22 @@ body {
 }
 
 @media (max-width: 900px) {
+  .nav nav,
   .nav-right > a,
   .nav-right > button:not(.nav-menu) {
     display: none !important;
+  }
+  .nav-menu {
+    display: inline-flex !important;
   }
 }
 
 @media (max-width: 600px) {
   .footer {
     padding-bottom: 96px;
+  }
+  .footer-grid {
+    grid-template-columns: 1fr !important;
+    gap: 24px !important;
   }
 }
